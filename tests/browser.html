@@ -8,15 +8,18 @@
 body{margin:12px;background:#ddd;font:15px/1.6 system-ui;color:#203c51}
 button,select{padding:5px 9px;font:inherit}
 iframe{display:block;border:0;margin:10px auto;background:#f3f6f7}
-output{white-space:pre-wrap}
+output{display:block;white-space:pre-wrap}
 </style>
 <p>Cold Seas / Layout tests · In-memory games only</p>
 <button id="run">Check all sizes</button>
 <select id="size" aria-label="Viewport width"><option>390</option><option>320</option><option>768</option><option>1024</option><option>1366</option></select>
-<button id="setup">Setup</button> <button id="turn">Action phase</button>
+<button id="setup">Setup</button>
+<button id="event">Open play event</button>
+<button id="risk">Chance</button>
+<button id="turn">Action phase</button>
 <button id="langTest">中文 / English</button>
-<output id="report" aria-live="polite"></output>
 <iframe width="390" height="844" title="Test game"></iframe>
+<output id="report" aria-live="polite"></output>
 <script>
 const frame=document.querySelector("iframe"),report=document.querySelector("output");
 const sizes={320:640,390:844,768:1024,1024:768,1366:768};
@@ -29,12 +32,15 @@ frame.onload=()=>{
   size.onchange=()=>resize(size.value);
   let lang="zh";
   document.querySelector("#setup").onclick=()=>sample.setup(lang);
+  document.querySelector("#event").onclick=()=>sample.openPlay(lang);
+  document.querySelector("#risk").onclick=()=>sample.risk(lang);
   document.querySelector("#turn").onclick=()=>sample.turn(lang);
   document.querySelector("#langTest").onclick=()=>sample.switch(lang=lang==="zh"?"en":"zh");
   const run=document.querySelector("#run");
   run.disabled=false;
   run.onclick=async()=>{
     run.disabled=true;
+    report.textContent="";
     const results=[];
     try {
       for (const width of Object.keys(sizes)){
@@ -52,11 +58,11 @@ frame.onload=()=>{
   sample.setup(lang);
 };
 frame.srcdoc=`<!doctype html><meta charset="utf-8"><base href="../">
-<link rel="stylesheet" href="styles.css?v=5"><link rel="stylesheet" href="guide.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6"><link rel="stylesheet" href="guide.css?v=6">
 <style>*{transition:none!important; animation:none!important}</style>
 <header id="bar"></header><main id="app"></main><dialog id="panel"></dialog><div id="notice"></div>
-<script src="assets/qr-generator.js"><\/script><script src="cards.js?v=5"><\/script>
-<script src="engine.js?v=5"><\/script><script src="guide.js?v=5"><\/script>
-<script src="game.js?v=5"><\/script><script src="tests/sample.js?v=5"><\/script>`;
+<script src="assets/qr-generator.js"><\/script><script src="cards.js?v=6"><\/script>
+<script src="engine.js?v=6"><\/script><script src="guide.js?v=6"><\/script>
+<script src="game.js?v=6"><\/script><script src="tests/sample.js?v=6"><\/script>`;
 </script>
 </html>

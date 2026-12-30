@@ -94,6 +94,11 @@ function rulesHTML() {
         "Resolve the event as a team or apply the effect of past builds. Then decide on the oil dividend. Payouts add 3 budget, then 2, then 1 each time. Each adds 1 paradox. Skipping preserves the next payout.")}</p>
     </section>
     <section>
+      <h3>${t("自由局的来信与冒险", "Open play · requests and risks")}</h3>
+      <p>${t("五年中随机收到三封来信。按时完成可获得信上标明的奖励，未完成在年末扣 1 预算。另两年会在资金阶段出现一次冒险，成败各半。直接选择接受或拒绝红利即可跳过冒险。","Three years bring requests. At audit, earn the listed reward or lose 1 budget for a missed request. The other two years offer a 50/50 risk during funding. Accept or decline the dividend to skip the risk.")}</p>
+      <p>${t("来信和冒险只在新自由局出现。同局重玩保留事件和冒险结果。","New open games only. Replaying a deck preserves events and chance outcomes.")}</p>
+    </section>
+    <section>
       <h3>${t("轮流行动", "Taking turns")}</h3>
       <p>${t("3–4 人共用一台设备。每人每年一回合，2 个行动点，剩余点数不结转。",
         "3–4 players share a device. Each gets one turn and 2 action points (AP) a year. Unused AP expire.")}</p>

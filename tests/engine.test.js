@@ -197,6 +197,216 @@ test("audit uses recorded emissions and stops on collapse, endings include bound
   assert.equal(E.level(s), "failed");
 });
 
+test("display bounds include paradox in effective emissions, but never store a derived stat", () => {
+  assert.ok(Object.isFrozen(E.bounds));
+  assert.deepEqual(E.bounds, { budget: 20, emissions: 20, support: 10, resilience: 10, paradox: 5, effective: 25 });
+  const s = setup();
+  assert.ok(!Object.hasOwn(s, "effective"));
+  s.emissions = E.bounds.emissions;
+  s.paradox = E.bounds.paradox;
+  assert.equal(E.snapshot(s).effective, E.bounds.effective);
+});
+
+test("bay games get three distinct letters, with no change to legacy and challenge games", () => {
+  for (const seed of ["", "1", "bay", "other-bay-1", "PORT-967", "HEAT-2403"]) {
+    const s = E.create(3, seed);
+    assert.equal(E.letter(s), null);
+    assert.equal(s.letters, undefined);
+  }
+  const seasons = new Set();
+  for (let i = 0; i < 50; i++) {
+    const s = E.create(3, "bay-" + i);
+    assert.deepEqual(s.letters, E.create(4, s.seed).letters);
+    const years = Object.keys(s.letters);
+    assert.equal(years.length, 3);
+    assert.equal(years[0], "1");
+    assert.ok(years[2] <= 5);
+    assert.equal(new Set(Object.values(s.letters)).size, 3);
+    seasons.add(years.join(","));
+  }
+  assert.equal(seasons.size, 6);
+});
+
+// Each first-year letter has an achievable opening. Replay from the same
+// seed after every action, as the UI does when restoring a saved turn.
+const openings = [
+  [0, "pair", "support", "climate-budget"],
+  [1, "repairs", "budget", "maintenance"],
+  [5, "build", "support", "arc"],
+  [7, "emissions", "resilience", "harbor-bus"],
+  [11, "outreach", "budget", "dialogue"],
+  [15, "oilfree", "budget", "bike"]
+];
+test("all letter actions replay and each reward is paid exactly once at the audit", () => {
+  for (const [seed, id, reward, action] of openings) {
+    const s = E.create(3, "bay-" + seed), tape = [];
+    const act = (key, arg) => {
+      assert.ok(E[key](s, arg));
+      tape.push([key, arg]);
+      const copy = E.create(s.playerCount, s.seed);
+      for (const [k, v] of tape) assert.ok(E[k](copy, v));
+      assert.deepEqual(copy, s);
+      assert.deepEqual(E.letter(copy), E.letter(s));
+    };
+    assert.equal(E.letter(s).id, id);
+    assert.equal(E.letter(s).amount, 0);
+    act("resolveEvent", 0);
+    act("resolveOil", false);
+    if (id === "outreach" || id === "repairs") act("quick", action);
+    else {
+      act("support", action);
+      if (id === "pair" || id === "oilfree") assert.equal(E.letter(s).progress, 1);
+      act("pass");
+      act("support", action);
+      assert.equal(E.letter(s).done, id === "pair");
+      act("build", action);
+    }
+    while (s.phase === "actions") act("pass");
+    const before = clone(s), invitation = E.letter(s), expected = E.auditPreview(s);
+    assert.deepEqual(s, before);
+    assert.equal(invitation.reward, reward);
+    assert.equal(invitation.progress, invitation.total);
+    assert.ok(invitation.done);
+    assert.equal(invitation.amount, 1);
+    assert.equal(invitation.penalty, 0);
+    assert.equal(expected[reward], s[reward] + 1 - Number(reward === "support" && s.emissions >= 13));
+    act("audit");
+    assert.deepEqual(s.history[0].letter, invitation);
+    assert.deepEqual(s.logs.find(l => l.type === "audit").letter, invitation);
+    assert.deepEqual(s.history[0].end, expected);
+    assert.equal(E.audit(s), false);
+    assert.equal(E.letter(s)?.progress ?? 0, 0);
+  }
+});
+
+test("pair progress is per project and the support cap applies before the high-emission loss", () => {
+  const s = E.create(3, "bay-0");
+  E.resolveEvent(s);
+  E.resolveOil(s, false);
+  E.support(s, "district-heat");
+  E.pass(s);
+  E.support(s, "water-monitor");
+  assert.equal(E.letter(s).progress, 1);
+  E.support(s, "district-heat");
+  assert.ok(E.letter(s).done);
+  s.support = 10;
+  assert.equal(E.letter(s).amount, 0);
+  assert.equal(E.auditPreview(s).support, 9);
+  finishYear(s);
+  assert.equal(s.history[0].letter.amount, 0);
+  assert.equal(E.letter(s), null);
+});
+
+test("missing the oil or emissions objective costs one budget, never more than the balance", () => {
+  for (const [seed, project] of [[15, "bike"], [7, "harbor-bus"]]) {
+    const s = E.create(3, "bay-" + seed);
+    E.resolveEvent(s);
+    E.resolveOil(s, true);
+    E.support(s, project);
+    E.pass(s);
+    E.support(s, project);
+    E.build(s, project);
+    const entry = E.letter(s);
+    assert.equal(entry.progress, 1);
+    assert.equal(entry.done, false);
+    assert.equal(entry.amount, 0);
+    assert.equal(entry.penalty, 1);
+    assert.equal(E.auditPreview(s).budget, s.budget - 1);
+    const broke = { ...s, budget: 0 };
+    assert.equal(E.letter(broke).penalty, 0);
+    assert.equal(E.auditPreview(broke).budget, 0);
+    s.support = 0;
+    finishYear(s);
+    assert.equal(s.phase, "result");
+    assert.equal(s.logs[0].diff.budget, -1);
+    assert.equal(E.letter(s), null);
+    assert.deepEqual(s.history[0].letter, entry);
+  }
+});
+
+test("oil-stage risks are exclusive to non-letter years of bay campaigns", () => {
+  for (const seed of ["1", "HEAT-2403", "PORT-967", "bay-0"]) {
+    const s = E.create(3, seed);
+    E.resolveEvent(s);
+    assert.equal(E.gambleOffer(s), null);
+    assert.equal(E.gamblePreview(s, true), null);
+    assert.equal(E.gamble(s), false);
+  }
+});
+
+test("all risks have distinct outcomes, immutable previews, and no reroll after replay", () => {
+  const effects = {
+    tide: [{ budget: 3 }, { budget: -2 }],
+    power: [{ emissions: -2 }, { resilience: -1 }],
+    crew: [{ support: 2 }, { support: -1 }],
+    ice: [{ resilience: 2 }, { budget: -1 }]
+  };
+  const seen = new Set();
+  for (let i = 0; i < 60; i++) {
+    const s = E.create(3, "bay-" + i);
+    const years = new Set();
+    for (s.round = 1; s.round <= 5; s.round++) {
+      if (E.letter(s)) continue;
+      s.phase = "oil";
+      const offer = E.gambleOffer(s);
+      assert.equal(offer.taken, false);
+      assert.equal(offer.won, null);
+      assert.deepEqual([offer.win, offer.loss], effects[offer.id]);
+      years.add(offer.id);
+      const before = clone(s);
+      const win = E.gamblePreview(s, true), loss = E.gamblePreview(s, false);
+      assert.deepEqual(s, before);
+      assert.ok(E.gamble(s));
+      const result = E.gambleOffer(s);
+      seen.add(result.id + result.won);
+      assert.equal(s.phase, "oil");
+      assert.equal(result.taken, true);
+      assert.equal(s.logs[0].type, "gamble");
+      assert.equal(s.logs[0].won, result.won);
+      assert.equal(s.logs[0].id, result.id);
+      assert.deepEqual(E.snapshot(s), result.won ? win : loss);
+      const after = clone(s);
+      assert.equal(E.gamblePreview(s, true), null);
+      assert.equal(E.gamble(s), false);
+      assert.deepEqual(s, after);
+      assert.ok(E.gamble(before));
+      assert.deepEqual(before, s);
+      E.resolveOil(s, false);
+      assert.equal(E.gambleOffer(s), null);
+      assert.equal(E.gamble(s), false);
+    }
+    assert.equal(years.size, 2);
+  }
+  assert.equal(seen.size, 8);
+});
+
+test("a skipped risk does not affect the next draw, and both replay without rerolling", () => {
+  function play(skipFirst) {
+    const s = E.create(4, "bay-0");
+    for (let i = 1; i <= 3; i++) {
+      assert.equal(E.gambleOffer(s), null);
+      assert.ok(E.resolveEvent(s, 0));
+      if (i > 1) {
+        const offer = E.gambleOffer(s);
+        assert.ok(offer);
+        if (!skipFirst || i === 3) assert.ok(E.gamble(s));
+      }
+      assert.ok(E.resolveOil(s, true));
+      assert.ok(E.quick(s, "dialogue"));
+      assert.ok(E.quick(s, "maintenance"));
+      finishYear(s);
+    }
+    return s.logs.filter(log => log.type === "gamble");
+  }
+  const taken = play(false);
+  assert.equal(taken.length, 2);
+  assert.deepEqual(taken, play(false));
+  const skipped = play(true);
+  assert.equal(skipped.length, 1);
+  assert.equal(skipped[0].won, taken[0].won);
+  assert.equal(skipped[0].id, taken[0].id);
+});
+
 // Play from the public rules API only. No rigged deals, altered stats or retries.
 // Each player backs the same two proposals, prioritising the scenario goals,
 // followed by the largest direct emissions reductions. Pass if neither is legal.

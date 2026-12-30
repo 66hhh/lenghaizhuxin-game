@@ -64,6 +64,91 @@ const Engine = (() => {
     s.logs.unshift({ round: s.round, type, ...data, diff });
   }
 
+  // Use a separate stream so neither the event nor the project deal depends
+  // on which invitations appear. Existing seeds keep their original rules.
+  const letterRewards = {
+    outreach: "budget", repairs: "budget", pair: "support",
+    emissions: "resilience", oilfree: "budget", build: "support"
+  };
+  function scheduleLetters(seed) {
+    const shuffle = makeShuffle("letters:" + seed);
+    const [second, third] = shuffle([2, 3, 4, 5]);
+    const [first, a, b] = shuffle(Object.keys(letterRewards));
+    return { 1: first, [second]: a, [third]: b };
+  }
+
+  function letter(s) {
+    const id = s.letters?.[s.round];
+    if (!id || s.phase === "result") return null;
+    const entries = s.logs.filter(log => log.round === s.round);
+    const did = type => Number(entries.some(log => log.type === type));
+    let progress = 0, total = 1;
+    switch (id) {
+      case "outreach": progress = did("dialogue"); break;
+      case "repairs": progress = did("maintenance"); break;
+      case "build": progress = did("build"); break;
+      case "oilfree":
+        total = 2;
+        progress = did("build") + Number(entries.some(log => log.type === "oil" && !log.accept));
+        break;
+      case "emissions":
+        total = 2;
+        progress = Math.max(0, s.yearStart.effective - snapshot(s).effective);
+        break;
+      case "pair": {
+        // Completed or replaced projects no longer have live contributions.
+        total = 2;
+        const backers = new Map();
+        for (const log of entries) {
+          if (log.type !== "support") continue;
+          if (!backers.has(log.id)) backers.set(log.id, new Set());
+          const team = backers.get(log.id);
+          team.add(log.player);
+          progress = Math.max(progress, team.size);
+        }
+        break;
+      }
+    }
+    const reward = letterRewards[id];
+    const done = progress >= total;
+    const amount = Number(done && s[reward] < bounds[reward]);
+    const penalty = Number(!done && s.budget > 0);
+    return { id, progress: Math.min(progress, total), total, done, reward, amount, penalty };
+  }
+
+  const ventures = {
+    tide:  { win: { budget: 3 }, loss: { budget: -2 } },
+    power: { win: { emissions: -2 }, loss: { resilience: -1 } },
+    crew:  { win: { support: 2 }, loss: { support: -1 } },
+    ice:   { win: { resilience: 2 }, loss: { budget: -1 } }
+  };
+
+  function gambleOffer(s) {
+    if (s.phase !== "oil" || !s.letters || s.letters[s.round]) return null;
+    const years = [2, 3, 4, 5].filter(year => !s.letters[year]);
+    const ids = makeShuffle("ventures:" + s.seed)(Object.keys(ventures));
+    const id = ids[years.indexOf(s.round)];
+    const { win, loss } = ventures[id];
+    const result = s.logs.find(log => log.round === s.round && log.type === "gamble");
+    return { id, win: { ...win }, loss: { ...loss }, taken: !!result, won: result?.won ?? null };
+  }
+
+  function gamblePreview(s, won) {
+    const offer = gambleOffer(s);
+    if (!offer || offer.taken || typeof won !== "boolean") return null;
+    return forecast(s, won ? offer.win : offer.loss);
+  }
+
+  function gamble(s) {
+    const offer = gambleOffer(s);
+    if (!offer || offer.taken) return false;
+    // Each year has its own fair draw, unaffected by skipping a prior offer,
+    // a reload, or other actions. Only a completed attempt reveals it.
+    const [won] = makeShuffle("toss:" + s.round + ":" + s.seed)([true, false]);
+    record(s, "gamble", { id: offer.id, won }, forecast(s, won ? offer.win : offer.loss));
+    return true;
+  }
+
   function create(playerCount = 3, seed = "") {
     if (![3, 4].includes(playerCount)) throw new RangeError("Expected 3 or 4 players");
     seed = String(seed);
@@ -75,6 +160,7 @@ const Engine = (() => {
       round: 1, emissions: 14, budget: 8, support: 5, resilience: 3, paradox: 0, oilAccepted: 0,
       market: deck.splice(0, 3), deck, eventDeck: shuffle(events), built: [], logs: [], history: []
     };
+    if (seed.startsWith("bay-")) s.letters = scheduleLetters(seed);
     begin(s);
     return s;
   }
@@ -214,15 +300,18 @@ const Engine = (() => {
     return true;
   }
 
-  function auditPreview(s) {
-    return forecast(s, s.emissions >= 13 && { support: -1 });
+  function auditPreview(s, invitation = letter(s)) {
+    return forecast(s, invitation?.amount && { [invitation.reward]: invitation.amount },
+      invitation?.penalty && { budget: -invitation.penalty },
+      s.emissions >= 13 && { support: -1 });
   }
 
   function audit(s) {
     if (s.phase !== "audit") return false;
-    record(s, "audit", { penalty: s.emissions >= 13 }, auditPreview(s));
+    const invitation = letter(s);
+    record(s, "audit", { penalty: s.emissions >= 13, letter: invitation }, auditPreview(s, invitation));
     s.history.push({
-      round: s.round, start: s.yearStart, end: snapshot(s),
+      round: s.round, start: s.yearStart, end: snapshot(s), letter: invitation,
       projects: s.built.filter(p => p.builtRound === s.round).map(p => p.id),
       event: s.currentEvent.id,
       oil: s.logs.some(log => log.round === s.round && log.type === "oil" && log.accept)
@@ -245,6 +334,8 @@ const Engine = (() => {
   }
 
   return {
+    bounds: Object.freeze({ ...bounds, effective: bounds.emissions + bounds.paradox }),
+    letter, gambleOffer, gamblePreview, gamble,
     create, resolveEvent, resolveOil, support, build, quick, refresh, pass, audit,
     cost, discount, need, has, level, snapshot, preview, modifiers, eventPreview, oilPreview, auditPreview
   };

@@ -27,6 +27,9 @@ const player = n => t(`玩家 ${n+1}`,`Player ${n+1}`);
 const fmt = n => n>0 ? "+"+n : String(n).replace("-","−");
 const dim = off => off ? "disabled" : "";
 const paths = {
+  flag:"M5 22V3m0 1c5-5 8 4 15 0v10c-7 4-10-5-15 0",
+  mail:"M2 5h20v14H2ZM2 5l10 8L22 5M2 19l7-8m13 8-7-8",
+  dice:"M7 2l14 3 1 2-3 14-2 1-14-3-1-2L5 3ZM9 7h.4m2.5 5h.4m2.5 5h.4",
   planner:"M3 19V8l6-4 6 4 6-4v13l-6 4-6-4-6 3zM9 4v13m6-9v13",
   engineer:"M13 2 4 14h7l-1 8 10-13h-8l1-7Z",
   port:"M3 13l9-3 9 3-2 5M5 18l-2-5m3-1V6h12v6M10 6V3h4v3M2 20q2 3 5 0 3 3 5 0 3 3 5 0 3 3 5 0M12 10v7",
@@ -61,7 +64,7 @@ let refreshMode = false, modal = "", tutorial = 0, pending = null, selected = nu
 const seeds = { harbor: "PORT-967", heat: "HEAT-2403" };
 function scenarios() {
   return {
-    classic: [t("自由局","Open play"), t("随机牌序，五年内完成深度转型。","A fresh deck of projects and events. Meet the four targets in five years."),"port"],
+    classic: [t("自由局","Open play"), t("三封来信，两次冒险。五年内完成深度转型。","Three requests and two chances. Meet all four goals in five years."),"port"],
     harbor: [t("邮轮靠岸","Port of call"),t("第 3 年前建成电网和岸电，最终完成深度转型。","Build Grid Upgrade and Shore Power before year 3. Finish with a deep transition."),"entity-event-port-power-peak"],
     heat: [t("寒潮之前","Before the frost"),t("第 4 年前接通供热和能源回收，最终完成深度转型。","Build District Heating and Waste-to-Energy Plant before year 4. Finish with a deep transition."),"entity-project-waste-to-energy"]
   };
@@ -73,7 +76,7 @@ function restore(save){
   try {
     const s=E.create(save.count,save.seed);
     for(const [action,arg] of save.tape) {
-      if(!["resolveEvent","resolveOil","support","build","quick","refresh","pass","audit"].includes(action) ||
+      if(!["resolveEvent","resolveOil","gamble","support","build","quick","refresh","pass","audit"].includes(action) ||
         !E[action](s,arg)) return null;
     }
     return s;
@@ -83,7 +86,7 @@ function saveGame(){
   saved = { count:game.playerCount, seed:game.seed, mode, tape:[...tape] };
   if(!storage.write("campaign3",saved)) flash(t("浏览器未允许存档，请勿刷新。","Saving unavailable. Keep this tab open."));
 }
-function start(seed=seeds[mode] || Math.random().toString(36).slice(2,10)){
+function start(seed=seeds[mode] || "bay-"+Math.random().toString(36).slice(2,10)){
   game=E.create(count,seed);
   tape=[]; refreshMode=false;
   saveGame(); render(true);
@@ -139,6 +142,10 @@ function header(){
     ${langSelect("lang")}
     ${nav("menu","list",t("菜单","Menu"),game?"":"mobileNav")}</nav></div>`;
 }
+const flakes=Array.from({length:36},()=>[Math.random()*100,Math.random()*-20,10+Math.random()*15,2+Math.random()*3]);
+function flurry(){
+  return flakes.map(([x,delay,duration,r])=>`<i style="left:${x}%;animation-delay:${delay}s;animation-duration:${duration}s;width:${r}px"></i>`).join("");
+}
 function setup(){
   const ongoing=restore(saved), config=scenarios()[mode];
   const resume=ongoing?`<button class="resume" id="resume">${icon("history",16)}${ongoing.phase==="result"?t("上局结局","Last result"):t("继续上局","Resume")} · ${year(ongoing.round)} ${icon("arrow",15)}</button>`:"";
@@ -152,9 +159,11 @@ function setup(){
         ${[3,4].map(n=>`<button data-count="${n}" aria-pressed="${n===count}">${n}${t(" 人","P")}</button>`).join("")}
         <button id="scenario" aria-label="${t("剧本","Scenario")} · ${config[0]}">${config[0]}${icon("down",17)}</button>
       </div>
+      <div class="setupHint">${mode==="classic"?t("合力减排，五年内达成四项目标","Work together to meet four targets in five years"):config[1]}</div>
       <button class="primary" id="startButton">${ongoing?t("新游戏","New game"):t("开始游戏","Start game")} ${icon("arrow",22)}</button>
       <div class="coverLinks">${resume}<button class="learn" id="learn">${icon("tutorial",16)}${t("快速教学","Quick tour")}</button></div>
     </div>
+    <div class="flurry" aria-hidden="true">${flurry()}</div>
     <div class="facts">${t("同屏合作","Pass & play")}　·　${t("25–35 分钟","25–35 min")}</div>
   </section>`;
 }
@@ -186,47 +195,122 @@ function mission(){
     ${ids.map(id=>`<span>${done(id)?"✓":expired?"×":"○"} ${nameOf(id)}</span>`).join("")}
     ${game.phase==="result"?`<strong>${complete&&E.level(game)==="success"?t("挑战成功","Challenge won"):t("挑战未完成","Challenge incomplete")}</strong>`:""}</div>`;
 }
+function targetText(key){
+  return key==="budget"?"":(lower(key)?"≤":"≥")+limits[key];
+}
+function gauge(key,value,previous=null){
+  const max=E.bounds[key], ratio=n=>100*n/max+"%", hasGoal=key!=="budget";
+  const goal=hasGoal?ratio(limits[key]):null, ok=hasGoal && met(key,value);
+  return `<span class="gauge ${hasGoal?(ok?"met":"off"):"cash"}">
+    <span class="track" role="meter" aria-label="${label(key)}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}">
+      ${hasGoal?`<span class="zone" style="${lower(key)?"left:0;width:"+goal:"right:0;left:"+goal}"></span>`:""}
+      <span class="fill" style="width:${ratio(value)}"></span>
+      ${previous!==null&&previous!==value?`<span class="oldPin" style="left:${ratio(previous)}"></span>`:""}
+      ${hasGoal?`<span class="goalPin" style="left:${goal}"></span>`:""}
+      <span class="projection" hidden></span>
+    </span>
+    <span class="scale"><span>0</span>${hasGoal?`<span class="goalText" style="left:${goal}"><span>${t("目标","Goal")} </span>${targetText(key)}</span>`:""}<span>${max}</span></span>
+  </span>`;
+}
+function metric(key,s){
+  const max=E.bounds[key], actual=s[key], ok=key!=="budget"&&met(key,actual);
+  const hint=key==="budget"?t("可用预算","Available budget"):t("目标 ","Goal ")+targetText(key);
+  return `<button data-open="goals" data-key="${key}" class="metric ${ok?"atGoal":""}" aria-label="${label(key)} ${actual} / ${max} · ${hint}">
+    <span class="measure">${icon(key,17)}<span>${label(key,true)}</span>${ok?icon("check",14):""}<strong>${actual}</strong><output hidden></output></span>
+    ${gauge(key,actual)}</button>`;
+}
 function statusBar(){
   const s=E.snapshot(game);
-  const phases=["event","oil","actions","audit"];
-  const phasesText=t(["事件","资金","行动","审计"],["Event","Funding","Actions","Audit"]);
+  const phases=["event","oil","actions","audit"], index=phases.indexOf(game.phase);
+  const names=t(["事件","资金","行动","审计"],["Event","Funding","Actions","Audit"]);
+  const reached=Object.keys(limits).filter(k=>met(k,s[k])).length;
   return `<section class="status">
     <div class="rail"><b>${year(game.round)} <i>/ 5</i></b>
-    ${phases.map((p,i)=>`<span ${game.phase===p?'aria-current="step"':""}>${phasesText[i]}</span>`).join("")}
-    <button data-open="city">${t("已建","Built")} ${game.built.length} ${icon("cards",16)}</button></div>
-    <div class="metrics">${keys.map(k=>{
-      const ok = k==="budget"?s.budget>0:met(k,s[k]);
-      const target=k==="budget"?"":t("目标 ","Goal ")+(lower(k)?"≤":"≥")+limits[k];
-      return `<button data-open="goals" class="metric ${ok?"ok":"risk"}" aria-label="${label(k)} ${s[k]} ${target}">
-        <span>${icon(k,16)}${label(k,true)}</span><div class="reading"><strong>${s[k]}</strong>${target?`<small>${target}</small>`:""}</div>
-      </button>`}).join("")}</div>
+    <div class="steps">${phases.map((p,i)=>`<span ${i===index?'aria-current="step"':""} class="${i<index?"past":""}"><i>${i<index?"✓":i+1}</i>${names[i]}</span>`).join("")}</div>
+    <button class="targets" data-open="goals">${icon("flag",17)} ${t("达标","Goals")} ${reached}/4</button>
+    <button data-open="city">${icon("cards",17)} ${t("已建","Built")} ${game.built.length}</button></div>
+    <div class="metrics">${keys.map(k=>metric(k,s)).join("")}</div>
     ${mission()}
   </section>`;
+}
+function letterName(id){
+  return {
+    pair:t("港口工会","Dockworkers"), build:t("市政厅","City Hall"),
+    emissions:t("气候小组","Climate group"), oilfree:t("学生会","Student council"),
+    outreach:t("居民协会","Residents"), repairs:t("维修队","Maintenance crew")
+  }[id];
+}
+function letterText(id){
+  return {
+    pair:t("请两位玩家支持同一项目。","Get two players to back the same project."),
+    build:t("今年至少建成一个项目。","Build at least one project this year."),
+    emissions:t("有效排放比年初降低 2 点。","Cut effective emissions by 2 from the start of the year."),
+    oilfree:t("拒绝石油红利，再建成一个项目。","Decline the dividend and build one project."),
+    outreach:t("今年安排一次公众沟通。","Hold one outreach session this year."),
+    repairs:t("完成一次应急维护。","Carry out one repair this year.")
+  }[id];
+}
+function letterNote(){
+  const mail=E.letter(game);
+  if(!mail)return "";
+  const {id,progress,total,done,reward,amount,penalty}=mail;
+  const locked=id==="oilfree"&&game.logs.some(l=>l.round===game.round && l.type==="oil"&&l.accept);
+  const last=game.phase==="audit";
+  const stamp=done?t("已完成","Met"):locked||last?t("未完成","Missed"):progress+"/"+total;
+  const bonus=label(reward,true)+" +"+(done?amount:1);
+  const loss=last&&!penalty?t("预算已空","No budget left"):t("预算 −1","Budget −1");
+  return `<aside class="letter ${done?"fulfilled":locked||last?"missed":""}" data-id="${id}" data-progress="${progress}">
+    <div class="sender">${icon("mail",18)} ${t("居民来信","Request")} · ${letterName(id)}<b>${stamp}</b></div>
+    <div class="request">${letterText(id)}</div>
+    <div class="stakes">${!locked&&(!last||done)?`<span class="good">${done?t("审计时 ","At audit "):t("达成 ","Meet ")}${bonus}${done&&!amount?t("（已满）"," (max)"):""}</span>`:""}
+    ${done?"":`<span class="bad">${t("未达成 ","Miss ")}${loss}</span>`}</div>
+  </aside>`;
+}
+function chanceName(id){
+  return {tide:t("趁潮出港","Catch the tide"),power:t("大风并网","Harness the gale"),crew:t("召集志愿者","Rally volunteers"),ice:t("破冰抢修","Break the ice")}[id];
+}
+function chance(){
+  const offer=E.gambleOffer(game);
+  if(!offer)return "";
+  const {id,taken,won}=offer;
+  const effect=win=>deltas(diff(E.gamblePreview(game,win)));
+  return `<aside class="chance ${taken?"drawn":""}">
+    <div class="sender">${icon("dice",20)} ${chanceName(id)} <b>${taken?(won?t("成功","Success"):t("失利","Setback")):t("自选","Optional")}</b></div>
+    ${taken?`<div class="request" role="status">${deltas(game.logs.find(l=>l.type==="gamble"&&l.round===game.round).diff)}</div>`:`<div class="odds"><span>50%　${effect(true)}</span><span>50%　${effect(false)}</span></div>
+      <button id="gamble">${icon("dice",18)} ${t("试试运气","Take the chance")}</button>
+      <small>${t("直接选红利方案即可跳过","Choose a dividend option to skip")}</small>`}
+  </aside>`;
+}
+function promptLine(text){
+  return `<div class="promptLine">${icon("flag",18)} ${text}</div>`;
 }
 const eventArt = {rain:10,"energy-price":7,construction:6,cruise:2,sorting:1,"grid-peak":4,"budget-cut":5,civic:14,cold:12,target:13};
 function eventBoard(){
   const e=game.currentEvent, text=card(e), ok=e.conditional&&E.has(game,e.conditional.project);
   const income=game.logs.find(l=>l.round===game.round&&l.type==="income");
   return `<article class="decision">
-    ${vignette(eventArt[e.id])}
+    <div class="scene">${vignette(eventArt[e.id])}${letterNote()}</div>
     <div class="decisioncopy">
+      ${promptLine(e.choice?t("一起选一项应对方案","Decide together · Choose one response"):t("确认本年事件的影响","Review this year’s outcome"))}
       <h2>${text.title}</h2><p>${text.choice?text.text:ok?text.resultText:text.failureText}</p>
       ${e.conditional?`<small>${nameOf(e.conditional.project)} · ${ok?t("已建","Built"):t("未建","Not built")}</small>`:""}
-      <div class="decisions">${(text.choice||[null]).map((c,i)=>`<button data-event-choice="${i}"><b>${c?c.label:t("继续","Continue")}</b><span>${deltas(diff(E.eventPreview(game,i)))}</span>${icon("arrow",20)}</button>`).join("")}</div>
+      <div class="decisions">${(text.choice||[null]).map((c,i)=>`<button data-event-choice="${i}"><b>${c?c.label:t("确认并进入资金选择","Confirm and review funding")}</b><span>${deltas(diff(E.eventPreview(game,i)))}</span>${icon("arrow",20)}</button>`).join("")}</div>
       ${income?`<small>${t("年度拨款","Annual funding")} ${fmt(income.diff.budget||0)}</small>`:""}
     </div></article>`;
 }
 function oilBoard(){
-  const next=E.oilPreview(game,true);
+  const next=E.oilPreview(game,true), eventLog=game.logs.find(l=>l.type==="event"&&l.round===game.round);
   return `<article class="decision">
-    ${vignette(8)}
+    <div class="scene">${vignette(8)}${letterNote()}${chance()}</div>
     <div class="decisioncopy">
-      <div class="inlineLog">${card(game.currentEvent).title}　${deltas(game.logs[0].diff)}</div>
+      ${promptLine(t("决定本年的资金来源","Choose how to fund this year"))}
       <h2>${t("接受石油红利？","Take the oil dividend?")}</h2>
+      <p>${t("每领一次红利，悖论和有效排放各增加 1。","Each dividend adds 1 to paradox and effective emissions.")}</p>
       <div class="forecast">${["budget","paradox","effective"].map(k=>`<span>${label(k,true)}<b>${E.snapshot(game)[k]} → ${next[k]}</b></span>`).join("")}</div>
       ${next.paradox>2?`<p class="warning">${t("悖论超标，无法达成深度转型。","Excess paradox rules out a deep transition.")}</p>`:""}
       <div class="dual"><button class="secondary" id="declineOil">${t("拒绝红利","Decline")}</button><button class="primary" id="acceptOil">${t("接受","Accept")} · ${label("budget")} ${fmt(next.budget-game.budget)}</button></div>
-      <button class="link" data-open="market">${icon("book",16)} ${t("本年项目","View projects")}</button>
+      <button class="link" data-open="market">${icon("book",16)} ${t("先看本年项目","Preview projects")} ${icon("arrow",15)}</button>
+      <div class="inlineLog">${card(game.currentEvent).title}　${deltas(eventLog.diff)}</div>
     </div></article>`;
 }
 
@@ -290,25 +374,33 @@ function canUndo(){return ["quick","support"].includes(tape.at(-1)?.[0])}
 function turnBoard(){
   const current=game.players[game.activePlayer], ap=current.actions, last=game.activePlayer===count-1;
   const endTurn=last?t("年度审计","Go to audit"):t(`交给玩家 ${game.activePlayer+2}`,`Pass to player ${game.activePlayer+2}`);
+  const ready=game.market.find(canBuild), hasSupport=game.market.some(p=>supporters(p).length);
+  const action=refreshMode?t("点选要换掉的项目。","Choose which project to replace."):
+    ready?t(`点击「建设」落地${nameOf(ready.id)}，不消耗行动点。`,`Select Build on ${nameOf(ready.id)} for 0 AP.`):
+    !ap?t(`行动已用完，点击「${endTurn}」。`,`No AP left. Select “${endTurn}”.`):
+    !game.market.length?t("项目已用完，可以沟通或维护。","No projects left. Use outreach or repairs."):
+    hasSupport?t("凑齐支持人数即可建设，交接后由下一位接力。","Gather enough backers to build. Pass to let others join."):
+    t("点击「支持」选项目。凑齐人数后，花预算建设。","Back a project. Once enough players join, pay to build.");
   const quick=(id,key,name)=>`<button class="minor" id="${id}" ${dim(refreshMode||!ap||!game.budget||game[key]>=10)}>
     ${icon(key,19)}<span>${name} <em>${game[key]>=10?t("已满","max"):"+1"}</em><small>${t("1 行动 · 1 预算","1 AP · 1 budget")}</small></span></button>`;
   return `<section class="turn">
     <aside class="council">
       <div class="who">
         <button data-open="crew">${icon(current.id,22)}<b>P${game.activePlayer+1}</b> ${card(current).name} ${icon("down",15)}</button>
-        <span class="aps">${t("剩余行动","AP")} <b>${ap} / 2</b></span>
+        <span class="aps">${t("剩余行动","AP")} <b>${ap} / 2</b><i class="${ap>0?"on":""}"></i><i class="${ap===2?"on":""}"></i></span>
       </div>
       <div class="minors">${quick("dialogueAction","support",t("公众沟通","Outreach"))}${quick("maintenanceAction","resilience",t("应急维护","Repairs"))}</div>
-      <button class="primary" id="nextPlayerButton" ${dim(refreshMode)}>${endTurn} ${icon("arrow")}</button>
+      <button class="primary ${ap||ready?"later":""}" id="nextPlayerButton" ${dim(refreshMode)}>${endTurn} ${icon("arrow")}</button>
     </aside>
     <div class="turnHead"><h2>${refreshMode?t("选择换牌","Choose a project"):t("项目市场","Projects")}</h2>
+      ${promptLine(action)}
       <div class="tools">
         <button id="undo" ${dim(!canUndo()||refreshMode)}>${icon("undo",16)}${t("撤回","Undo")}</button>
         <button id="refreshButton" ${dim(game.marketRefreshed||!game.deck.length||!ap)}>${icon("refresh",16)}${refreshMode?t("取消","Cancel"):game.marketRefreshed?t("已换牌","Redraw used"):t("换牌 · 1 行动","Redraw · 1 AP")}</button>
       </div>
     </div>
     <div class="market">${game.market.map(marketCard).join("")||t("项目牌已用完","No projects left.")}</div>
-    <div class="recent" role="status">${describe(game.logs[0])}</div>
+    <div class="footnotes">${letterNote()}<div class="recent" role="status">${icon("history",16)} ${describe(game.logs[0])}</div></div>
     <div class="mobileTurn"><b>P${game.activePlayer+1} · ${ap}/2 ${t("行动","AP")}</b>
       <button class="primary" id="passBelow" ${dim(refreshMode)}>${endTurn} ${icon("arrow",16)}</button></div>
   </section>`;
@@ -321,33 +413,49 @@ function describe(l){
       const e=card(events.find(e=>e.id===l.id));
       msg=e.title+" · "+(l.choice===null?(l.success?e.resultText:e.failureText):e.choice[l.choice].label);break;
     }
+    case "gamble":msg=chanceName(l.id)+" · "+(l.won?t("成功","Success"):t("失利","Setback"));break;
     case "oil":msg=l.accept?t("接受石油红利","Accepted oil dividend"):t("拒绝石油红利","Declined oil dividend");break;
     case "support":msg=t("支持","Backed ")+nameOf(l.id);break;
     case "refresh":msg=t("换牌","Redraw")+" · "+nameOf(l.id)+" → "+nameOf(l.next);break;
     case "build":msg=t("建成","Built ")+nameOf(l.id)+[l.discount&&byRole(l.discount).name,l.engineer&&t("工程师","Engineer"),l.penalty&&t("缺少配套","Missing prerequisite"),l.synergy&&t("联动","Synergy")].filter(Boolean).map(s=>" · "+s).join("");break;
     case "dialogue":msg=t("公众沟通","Outreach");break;
     case "maintenance":msg=t("应急维护","Repairs");break;
-    case "audit":msg=l.penalty?t("高排放扣分","High emissions penalty"):t("年度审计","Annual audit");break;
+    case "audit":
+      msg=l.penalty?t("高排放扣分","High emissions penalty"):t("年度审计","Annual audit");
+      if(l.letter)msg+=" · "+letterName(l.letter.id)+(l.letter.done?" ✓":" ×");
+      break;
   }
   return `<b>${Number.isInteger(l.player)?`P${l.player+1} · `:""}${msg}</b> ${Object.keys(l.diff).length?deltas(l.diff):""}`;
 }
 
 function comparison(before,after){
-  return `<div class="compare">${keys.map(k=>`<div><span>${label(k)}</span>
+  return `<div class="compare">${keys.map(k=>`<div>
+    <span>${label(k)}</span>
+    ${gauge(k,after[k],before[k])}
     <b>${before[k]} → ${after[k]}</b>
-    <small class="${k==="budget"?"":met(k,after[k])?"good":"bad"}">${k==="budget"?fmt(after[k]-before[k]):(met(k,after[k])?"✓ ":"")+(lower(k)?"≤ ":"≥ ")+limits[k]}</small>
   </div>`).join("")}</div>`;
+}
+function historyLines(){
+  const points=[game.history[0].start,...game.history.map(h=>h.end)];
+  return `<div class="trends">${keys.map(k=>{
+    const px=i=>i*110/(points.length-1), py=v=>36-32*v/E.bounds[k];
+    return `<div><b>${label(k,true)}</b><svg viewBox="-4 -1 118 43" role="img" aria-label="${label(k)} ${points.map(s=>s[k]).join(" → ")}">
+      ${k==="budget"?"":`<path d="M0 ${py(limits[k])}h110" stroke="#8599a4" stroke-width="1" stroke-dasharray="3 3"/>`}
+      <polyline fill="none" stroke="currentColor" stroke-width="2" points="${points.map((s,i)=>px(i)+","+py(s[k])).join(" ")}"/>
+      ${points.map((s,i)=>`<circle cx="${px(i)}" cy="${py(s[k])}" r="2.8" fill="currentColor"><title>${i?year(i):t("开局","Start")} · ${s[k]}</title></circle>`).join("")}</svg>
+      <small>${points.map(s=>s[k]).join(" · ")}</small></div>`;
+  }).join("")}</div>`;
 }
 function auditBoard(){
   const end=E.auditPreview(game), built=game.built.filter(p=>p.builtRound===game.round);
   const finish=end.support===0||end.resilience===0||game.round===5;
   return `<div class="review">
-    <section><h2>${t("年度审计","Annual audit")}</h2>
+    <section>${promptLine(finish?t("核对变化，查看结局","Review the changes and finish"):t("核对本年变化，再进入下一年","Review the changes and start next year"))}<h2>${t("年度审计","Annual audit")}</h2>
     <small>${t("年初 → 年末","Opening → closing")}</small>
     ${comparison(game.yearStart,end)}
     ${end.emissions>=13?`<p class="warning">${t(`账面排放 ${end.emissions}，公众支持 −1`,`Recorded emissions ${end.emissions} · Support −1`)}</p>`:""}</section>
     <section class="yearbook"><h3>${t("本年建设","Built this year")} · ${built.length}</h3>
-    ${builtList(built,false)}
+    ${builtList(built,false)}${letterNote()}
     ${finish?"":`<small>${t("次年预算","Next year’s funding")} +${Math.min(E.has(game,"climate-budget")?4:3,20-end.budget)}</small>`}
     <div class="dual"><button id="backToTurn" class="secondary">${t("返回行动","Back to turn")}</button>
     <button class="primary" id="auditButton">${finish?t("最终结算","Finish"):year(game.round+1)} ${icon("arrow")}</button></div></section></div>`;
@@ -367,12 +475,13 @@ function result(){
     <div class="resultTitle"><div><h1>${title}</h1>
     <p>${t(`建成 ${game.built.length} 个项目 · 石油红利 ${game.oilAccepted} 次`,`${game.built.length} projects · ${game.oilAccepted} oil dividends`)}</p></div>${vignette(img)}</div>
     ${mission()}
+    ${historyLines()}
     <div class="review"><section>
     <h3>${t("城市变化","City report")}</h3>${comparison(game.history[0].start,s)}
     <p class="${missing.length?"warning":"good"}">${missing.length?t("尚需 ","Still needed · ")+missing.join(" · "):t("四项目标全部达成","All four targets met")}</p>
     </section><section>
     <h3>${t("转型历程","The path you took")}</h3>
-    <div class="timeline">${game.history.map(h=>`<div><b>${pad(h.round)}</b><span>${eventName(h.event)} <small>${h.projects.map(nameOf).join(" · ")||t("未建设","No builds")}</small></span><i>${label("effective",true)} ${h.end.effective}</i></div>`).join("")}</div>
+    <div class="timeline">${game.history.map(h=>`<div><b>${pad(h.round)}</b><span>${eventName(h.event)} <small>${h.projects.map(nameOf).join(" · ")||t("未建设","No builds")}${h.letter?" · "+letterName(h.letter.id)+(h.letter.done?" ✓":" ×"):""}</small></span><i>${label("effective",true)} ${h.end.effective}</i></div>`).join("")}</div>
     <div class="dual"><button class="secondary" id="home">${t("返回首页","Home")}</button><button class="primary" id="replay">${icon("refresh")}${t("同局重玩","Replay deck")}</button></div>
     </section></div></section>`;
 }
@@ -383,11 +492,12 @@ function render(top=false){
   if(!game) $("app").innerHTML=setup();
   else {
     const screens={event:eventBoard,oil:oilBoard,actions:turnBoard,audit:auditBoard,result};
-    $("app").innerHTML=`<div class="table">${phase==="result"?"":statusBar()}${screens[phase]()}</div>`;
+    $("app").innerHTML=`<div class="table">${phase==="result"?"":statusBar()}${screens[phase]()}</div><div class="coast" aria-hidden="true"></div>`;
   }
   if(top) {window.scrollTo(0,0); $("app").setAttribute("tabindex","-1"); $("app").focus({preventScroll:true})}
 }
 function show(name){
+  displayPreview(null);
   modal=name;
   let title="", body="";
   switch(name){
@@ -411,7 +521,7 @@ function show(name){
       body=`<div class="journal">${game.logs.map(l=>`<div><small>${pad(l.round)}</small><div>${describe(l)}</div></div>`).join("")||t("尚无决策。","No decisions yet.")}</div>`;break;
     case "goals":
       title=t("深度转型目标","Deep transition targets");
-      body=guideTargets()+`<p>${t(`有效排放 ${game.emissions+game.paradox} ＝ 账面排放 ${game.emissions} ＋ 悖论 ${game.paradox}。`,`Effective emissions ${game.emissions+game.paradox} = ${game.emissions} recorded + ${game.paradox} paradox.`)}</p>
+      body=`<div class="metricList">${keys.map(k=>`<div><b>${label(k)}　${E.snapshot(game)[k]}/${E.bounds[k]}</b>${gauge(k,E.snapshot(game)[k])}</div>`).join("")}</div>`+`<p>${t(`有效排放 ${game.emissions+game.paradox} ＝ 账面排放 ${game.emissions} ＋ 悖论 ${game.paradox}。`,`Effective emissions ${game.emissions+game.paradox} = ${game.emissions} recorded + ${game.paradox} paradox.`)}</p>
       <p>${t("每年审计时，账面排放达到 13 将扣 1 点公众支持。审计后支持或韧性为零，游戏提前结束。","At audit, recorded emissions of 13 or more cost 1 public support. Zero support or resilience after audit ends the game.")}</p>${mission()}`;break;
     case "city":
       title=t("建设档案","City archive");
@@ -498,7 +608,7 @@ const controls={
   },
   nextPlayerButton:pass, passBelow:pass, auditButton:()=>act("audit"),
   dialogueAction:()=>act("quick","dialogue"), maintenanceAction:()=>act("quick","maintenance"),
-  acceptOil:()=>act("resolveOil",true),declineOil:()=>act("resolveOil",false),
+  gamble:()=>act("gamble"), acceptOil:()=>act("resolveOil",true),declineOil:()=>act("resolveOil",false),
   undo:()=>{if(canUndo()) undo()},backToTurn:undo,
   refreshButton:()=>{refreshMode=!refreshMode;render()},
   replay:()=>start(game.seed),home:returnHome,
@@ -511,7 +621,7 @@ const controls={
 const navMap={tutorialButton:"tutorial",learn:"tutorial",rulesButton:"rules",conceptButton:"concept",shareButton:"share",journal:"journal",scenario:"scenario",menu:"menu"};
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");
-  if(!b || b.disabled || (e.detail>1 && (b.id==="nextPlayerButton" || b.id==="passBelow" || b.dataset.eventChoice!==undefined || b.hasAttribute("data-build")))) return;
+  if(!b || b.disabled || (e.detail>1 && (b.id==="nextPlayerButton" || b.id==="passBelow" || b.id==="acceptOil" || b.id==="declineOil" || b.id==="gamble" || b.dataset.eventChoice!==undefined || b.hasAttribute("data-build")))) return;
   const d=b.dataset;
   if(d.count){count=Number(d.count);render();document.querySelector(`[data-count="${count}"]`).focus({preventScroll:true});return}
   if(d.mode){mode=d.mode;panel.close();render();$("scenario").focus({preventScroll:true});return}
@@ -547,10 +657,54 @@ panel.addEventListener("click",e=>{
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close();
   }
 });
-for (const plate of ["scenes","studies"]) {
+for (const plate of ["scenes","studies","harbor"]) {
   document.body.style.setProperty?.("--"+plate,'url("'+art(plate)+'")');
 }
 syncLang();render();
 if("serviceWorker" in navigator && location.protocol.startsWith("http") && !window.embeddedArt){
-  navigator.serviceWorker.register("./sw.js?v=5").catch(()=>{});
+  navigator.serviceWorker.register("./sw.js?v=6").catch(()=>{});
+}
+
+// Preview only established outcomes. Chance draws remain hidden until the player commits.
+function previewChoice(button){
+  if(!game||!button||button.disabled)return null;
+  const {eventChoice,build,detail}=button.dataset;
+  if(eventChoice!==undefined)return E.eventPreview(game,Number(eventChoice));
+  if(build||detail)return E.preview(game,project(build||detail));
+  if(button.id==="acceptOil")return E.oilPreview(game,true);
+  if(button.id==="auditButton")return E.auditPreview(game);
+  if(["dialogueAction","maintenanceAction"].includes(button.id)){
+    const key=button.id==="dialogueAction"?"support":"resilience";
+    return {...E.snapshot(game),budget:game.budget-1,[key]:game[key]+1};
+  }
+  return null;
+}
+function displayPreview(button){
+  if(!game||panel.open||!document.querySelectorAll)return;
+  const next=previewChoice(button), current=E.snapshot(game);
+  for(const metric of document.querySelectorAll(".status .metric")){
+    const key=metric.dataset.key, output=metric.querySelector("output"), band=metric.querySelector(".projection");
+    const change=next?next[key]-current[key]:0;
+    band.hidden=output.hidden=!change;
+    if(!change)continue;
+    const better=lower(key)?change<0:change>0;
+    output.textContent="→ "+next[key];
+    output.className=better?"good":"bad";
+    band.classList.toggle("worse",!better);
+    band.style.left=Math.min(next[key],current[key])/E.bounds[key]*100+"%";
+    band.style.width=Math.abs(change)/E.bounds[key]*100+"%";
+  }
+}
+for(const type of ["pointerover","focusin"]){
+  document.addEventListener(type,event=>{
+    if(event.pointerType==="touch")return;
+    const button=event.target.closest("button");
+    if(button&&!button.contains(event.relatedTarget))displayPreview(button);
+  });
+}
+for(const type of ["pointerout","focusout"]){
+  document.addEventListener(type,event=>{
+    const button=event.target.closest("button");
+    if(button&&!button.contains(event.relatedTarget))displayPreview(null);
+  });
 }

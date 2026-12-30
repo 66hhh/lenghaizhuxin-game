@@ -11,6 +11,16 @@ window.sample = {
     panel.close();
     saved=null;mode="classic";count=3;returnHome();this.switch(lang);
   },
+  openPlay(lang){
+    this.setup(lang);
+    start("bay-demo");
+  },
+  risk(lang,seed="bay-6"){
+    this.setup(lang);start(seed);
+    act("resolveEvent",0);act("resolveOil",false);
+    for(let i=0;i<3;i++)act("pass");
+    act("audit");act("resolveEvent",0);
+  },
   turn(lang){
     this.setup(lang);
     mode="harbor";start();act("resolveEvent",1);act("resolveOil",false);
@@ -19,6 +29,35 @@ window.sample = {
   check(lang,scenario,n){
     let checks=0;
     const overflow=new Set();
+    const verifyGauges=()=>{
+      const fields=["budget","effective","support","resilience","paradox"];
+      const values=E.snapshot(game);
+      const gauges=[...document.querySelectorAll(".status .metrics .metric")];
+      if(gauges.length!==fields.length)throw Error("Expected five gauges");
+      const pct=(css,expected)=>css?.endsWith("%")&&Math.abs(parseFloat(css)-expected)<.001;
+      for(const key of fields){
+        const gauge=gauges.find(el=>el.dataset.key===key);
+        const track=gauge?.querySelector(".track");
+        if(!track?.getBoundingClientRect().width)throw Error("Missing gauge: "+key);
+        const fill=track.querySelector(".fill");
+        if(!pct(fill?.style.width,values[key]/E.bounds[key]*100))throw Error("Gauge value: "+key);
+        const pin=track.querySelector(":scope > .goalPin");
+        if(key==="budget"?!!pin:!pct(pin?.style.left,limits[key]/E.bounds[key]*100)){
+          throw Error("Gauge target: "+key);
+        }
+      }
+    };
+    const verifyLetter=()=>{
+      const letter=E.letter(game),el=$("app").querySelector(".letter");
+      if(!letter){
+        if(el)throw Error("Unexpected letter");
+        return;
+      }
+      if(!el?.getBoundingClientRect().height || !el.innerText.trim())throw Error("Missing letter");
+      if(el.dataset.id!==letter.id || el.dataset.progress!==String(letter.progress)){
+        throw Error("Incorrect letter or progress");
+      }
+    };
     const verify=phase=>{
       checks++;
       if(document.body.dataset.phase!==phase)throw Error("Expected "+phase);
@@ -26,6 +65,7 @@ window.sample = {
       if(panel.open && panel.scrollWidth>panel.clientWidth+1)overflow.add(modal);
       if(!zh&&/[一-龥]/.test($("app").innerText))throw Error("Untranslated text in "+phase);
       if(game&&JSON.stringify(game)!==JSON.stringify(restore(saved)))throw Error("Save mismatch");
+      if(game&&phase!=="result"){verifyGauges();verifyLetter()}
     };
     const click=selector=>{
       const el=document.querySelector(selector);
@@ -67,6 +107,50 @@ window.sample = {
     verify("result");
     if(E.level(game)!=="success")throw Error("Unexpected ending");
     click("#replay");verify("event");
+
+    // Check the new open-play flow independently of the fixed challenge decks.
+    this.openPlay(lang);verify("event");
+    if(!E.letter(game))throw Error("No first-year letter");
+    start("bay-0");verify("event");
+    if(E.letter(game)?.id!=="pair")throw Error("Expected the two-backer letter");
+    const original=$("app").querySelector(".letter").innerText;
+    this.switch(lang==="zh"?"en":"zh");verify("event");
+    if(original===$("app").querySelector(".letter").innerText)throw Error("Untranslated letter");
+    this.switch(lang);
+    click('[data-event-choice="0"]');verify("oil");
+    click("#declineOil");verify("actions");
+    const back='[data-support="'+game.market[0].id+'"]';
+    const pass=()=>click(innerWidth<=760 ? "#passBelow" : "#nextPlayerButton");
+    click(back);verify("actions");
+    if(E.letter(game).progress!==1)throw Error("Partial letter progress");
+    click("#undo");verify("actions");
+    if(E.letter(game).progress!==0)throw Error("Undo left stale letter progress");
+    click(back);pass();click(back);verify("actions");
+    if(!E.letter(game).done)throw Error("Two backers did not complete the letter");
+    click("#brand");click("#resume");verify("actions");
+    pass();pass();verify("audit");
+    const expected=E.auditPreview(game);
+    click("#auditButton");verify("event");
+    if(!game.history[0].letter?.done||game.support!==expected.support)throw Error("Letter settlement");
+    // Exercise both branches and verify that the outcome cannot be rerolled.
+    for(const [seed,won] of [["bay-0",false],["bay-6",true]]){
+      this.risk(lang,seed);verify("oil");
+      const preview=E.gamblePreview(game,won);
+      if(!preview||!$("gamble"))throw Error("Missing chance");
+      click("#gamble");verify("oil");
+      if($("gamble")||E.gambleOffer(game)?.won!==won||JSON.stringify(preview)!==JSON.stringify(E.snapshot(game)))throw Error("Chance settlement");
+      this.switch(lang==="zh"?"en":"zh");verify("oil");this.switch(lang);
+      click("#brand");click("#resume");verify("oil");
+      if($("gamble")||E.gambleOffer(game)?.won!==won)throw Error("Rerolled");
+      const accept=$("acceptOil");
+      accept.focus({preventScroll:true});
+      if(!document.querySelector(".metric .projection:not([hidden])"))throw Error("No meter preview");
+      accept.blur();
+      click("#acceptOil");verify("actions");
+    }
+    // Pre-upgrade saves use unprefixed seeds and must never gain side objectives.
+    start("legacy");click("#brand");click("#resume");verify("event");
+    if(E.letter(game))throw Error("Legacy campaign gained a letter");
     return (overflow.size?"OVERFLOW "+Array.from(overflow).join(","):"PASS")+" · "+checks+" checks";
   }
 };

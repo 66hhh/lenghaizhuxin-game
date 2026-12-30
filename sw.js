@@ -1,11 +1,11 @@
 "use strict";
-const CACHE = "leng-hai-static-v5";
+const CACHE = "leng-hai-static-v6";
 const files = [
-  "./","./index.html","./styles.css?v=5","./guide.css?v=5","./game.js?v=5",
-  "./engine.js?v=5","./cards.js?v=5","./guide.js?v=5","./assets/qr-generator.js",
+  "./","./index.html","./styles.css?v=6","./guide.css?v=6","./game.js?v=6",
+  "./engine.js?v=6","./cards.js?v=6","./guide.js?v=6","./assets/qr-generator.js",
   "./manifest.webmanifest","./assets/app-icon.svg","./assets/app-icon-192.png",
   "./assets/app-icon-512.png","./assets/leng-hai-offline.html",
-  ...["fjord","scenes","studies","waterfront","energy","port","governance","campus","entity-project-waste-to-energy",
+  ...["harbor","fjord","scenes","studies","waterfront","energy","port","governance","campus","entity-project-waste-to-energy",
     "entity-event-port-power-peak","entity-role-energy-water-engineer","entity-paradox-oil-dividend"]
     .map(name=>"./assets/"+name+".webp")
 ];
