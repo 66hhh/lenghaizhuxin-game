@@ -264,7 +264,7 @@ function pactStrip(){
   const grade=projectedGrade(plan?.next);
   return `<button type="button" data-open="goals" class="pactStrip">
     <span class="folio">${icon("book",17)} ${t("年度目标","Year targets")}</span>
-    <span class="marks">${Object.keys(targets).map(k=>`<span class="${k===focus?"keyGoal":""}">${label(k,true)} ${targetText(k,targets)}${k===focus?" <b>×2</b>":""}</span>`).join("")}</span>
+    <span class="marks">${Object.keys(targets).map(k=>`<span class="${k===focus?"keyGoal":""}">${label(k,true)} ${targetText(k,targets)}${k===focus?t(" <b>双倍计分</b>"," <b>2× pts</b>"):""}</span>`).join("")}</span>
     <span class="pactTally">${settled?t("本年","Year"):t("预计","Est.")} <strong id="yearScore">${plan?.shortage?"—":grade.points}</strong>/100</span>
     <span class="pactBook">${t("累计","Total")} ${totalPoints()} · ${t("计分册","Scores")} ↗</span></button>`;
 }
@@ -305,7 +305,7 @@ function pactBoard(){
     </header>
     <section class="ballot">
       <h3>${t("分配今年的投入","Set this year’s priorities")}</h3>
-      <p>${t("各点一次 ×2、×1。收益和代价一起翻倍，第三项搁置。","Use ×2 once and ×1 once. Both gains and costs scale. Leave one out.")}</p>
+      <p>${t("选一项 ×2，收益和代价翻倍。再选一项 ×1，剩下的搁置。","Use ×2 once and ×1 once. Both gains and costs scale. Leave one out.")}</p>
       <div class="roll">${rows.map((row,i)=>{
         const slot=draft.indexOf(i), ripple=rippleText(row);
         return `<div class="motion ${slot<0?(draft.includes(-1)?"":"shelved"):"chosen"}">
@@ -339,14 +339,14 @@ function scoreBreakdown(end){
 }
 function scorebook(){
   return `<div class="logbook">
-    <p>${t("每项目标 20 分，标 ×2 的目标值 40 分。当年全部达标并建成新项目，再得 20 分。","Each target earns 20 points. A ×2 target earns 40. Meet all targets and build at least one project that year for 20 more.")}</p>
+    <p>${t("普通目标 20 分，双倍计分的目标 40 分。当年全部达标并建成新项目，再得 20 分。","Each target earns 20 points. The focus target earns 40. Meet all targets and build at least one project that year for 20 more.")}</p>
     <p>${t("从第二年起，港区每年新增 2 点排放。年审时，账面排放达到 13 会先扣 1 点支持，再计分。","Port growth adds 2 emissions from year two onward. At audit, 13+ recorded emissions cost 1 support before scoring.")}</p>
     ${[1,2,3,4,5].map(r=>{
       const h=game.history[r-1], {targets,focus}=E.charter(r), active=!h&&game.round===r;
       const name=chapter(r)[zh?0:1];
       return `<div class="bookYear ${active?"current":""}"><i>${pad(r)}</i>
         <div><b>${name}</b>
-          <div>${Object.keys(targets).map(k=>`<span class="${h?(h.grade.met.includes(k)?"good":"bad"):""}">${label(k,true)} ${targetText(k,targets)}${k===focus?" ×2":""}${h?(h.grade.met.includes(k)?" ✓":" ×"):""}</span>`).join("")}</div>
+          <div>${Object.keys(targets).map(k=>`<span class="${h?(h.grade.met.includes(k)?"good":"bad"):""}">${label(k,true)} ${targetText(k,targets)}${k===focus?t(" · 40分"," · 40 pts"):""}${h?(h.grade.met.includes(k)?" ✓":" ×"):""}</span>`).join("")}</div>
           ${h?`<small>${orderText(r,h.order)} · ${t("工程","Built")} ${h.grade.builds}</small>`:""}
         </div><strong>${h?h.grade.points:active?t("今年","Now"):"—"}</strong></div>`;
     }).join("")}
@@ -416,7 +416,7 @@ function statusBar(){
   return `<section class="status">
     <div class="rail"><b>${year(game.round)} <i>/ 5</i></b>
     <div class="steps">${phases.map((p,i)=>`<span ${i===index?'aria-current="step"':""} class="${i<index?"past":""}"><i>${i<index?"✓":i+1}</i>${names[i]}</span>`).join("")}</div>
-    <button class="targets" data-open="goals">${icon("flag",17)} ${game.fjord?t("本年达标","This year"):t("达标","Goals")} ${reached}/${Object.keys(targets).length}</button>
+    <button class="targets" data-open="goals">${icon("flag",17)} ${game.fjord?t("当前达标","Met now"):t("达标","Goals")} ${reached}/${Object.keys(targets).length}</button>
     <button data-open="city">${icon("cards",17)} ${t("已建","Built")} ${game.built.length}${game.fjord?"/5":""}</button></div>
     <div class="metrics">${keys.map(k=>metric(k,s)).join("")}</div>
     ${mission()}
@@ -862,7 +862,7 @@ for (const plate of ["scenes","studies","harbor"]) {
 }
 syncLang();render();
 if("serviceWorker" in navigator && location.protocol.startsWith("http") && !window.embeddedArt){
-  navigator.serviceWorker.register("./sw.js?v=8").catch(()=>{});
+  navigator.serviceWorker.register("./sw.js?v=9").catch(()=>{});
 }
 
 // Preview only established outcomes. Chance draws remain hidden until the player commits.

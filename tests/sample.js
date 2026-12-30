@@ -81,7 +81,7 @@ window.sample = {
     };
     const click=selector=>{
       const el=document.querySelector(selector);
-      if(!el||el.disabled)throw Error("Unavailable: "+selector);
+      if(!el||el.disabled)throw Error("Unavailable: "+selector+" ("+mode+", "+lang+", step "+checks+")");
       el.click();
       if(panel.open&&modal==="ask")$("confirm").click();
     };
@@ -200,7 +200,10 @@ window.sample = {
     click(".verdict button");verify("result");click("#close");
     click("#replay");verify("event");
     // Pre-upgrade saves use unprefixed seeds and must never gain side objectives.
-    start("legacy");click("#brand");click("#resume");verify("event");
+    this.setup(lang);
+    start("legacy");verify("event");click("#brand");
+    if(!$("resume"))throw Error("Legacy save not recognized on home screen");
+    click("#resume");verify("event");
     if(E.letter(game))throw Error("Legacy campaign gained a letter");
     return (overflow.size?"OVERFLOW "+Array.from(overflow).join(","):"PASS")+" · "+checks+" checks";
   }

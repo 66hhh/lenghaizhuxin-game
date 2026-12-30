@@ -17,7 +17,7 @@ body[data-pact=true] .compare .goalText[style^="left:90"]{transform:translateX(-
 .keyGoal,.keyGoal b,.motion em{color:#923c28}
 .keyGoal{font-weight:700;position:relative}
 .keyGoal:after,.news small:after{content:"";position:absolute;inset:auto -2% -4px;height:4px;background:#b9563ba6;clip-path:var(--swash)}
-.keyGoal b{font:italic 700 17px Georgia,serif}
+.keyGoal b{font:600 13px/1.4 var(--serif);margin-left:2px}
 .pactTally{margin-left:auto;color:#254e65;gap:3px;white-space:nowrap}
 .pactTally strong{font-size:24px;color:var(--green);line-height:1;margin-left:3px}
 .pactBook{color:#234d68;white-space:nowrap;font-size:13px}
@@ -119,7 +119,7 @@ body[data-pact=true] .compare .goalText[style^="left:90"]{transform:translateX(-
   .pactBook{font-size:12px;justify-self:end}
   .pactTally strong{font-size:18px}
   .marks{grid-area:2/1/3/-1;justify-content:space-between;gap:4px 9px}
-  .keyGoal b{font-size:14px}
+  .keyGoal b{font-size:11px}
   .assembly{display:block;padding:10px 0}
   .dispatch{display:grid;grid-template-columns:1fr 36%;align-items:center}
   .news{padding:0}
