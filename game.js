@@ -366,7 +366,7 @@ function marketCard(p){
         </span>
         ${refreshMode?`<button class="replace" data-refresh="${id}">${t("换掉","Replace")} ${icon("refresh",14)}</button>`:`
           <button data-support="${id}" ${dim(!canBack)} ${full?"hidden":""}>${supportLabel} ${backed?icon("check",14):t("· 1 行动","· 1 AP")}</button>
-          <button data-build="${id}" ${dim(!ready)} ${!full?"hidden":""}>${t("建设","Build")} · ${cost} ${icon("arrow",15)}</button>`}
+          <button data-build="${id}" ${dim(!ready)} ${!full?"hidden":""}>${t("建设","Build")} · ${cost} ${t("预算","budget")}</button>`}
       </div>
     </div></article>`;
 }
@@ -662,7 +662,7 @@ for (const plate of ["scenes","studies","harbor"]) {
 }
 syncLang();render();
 if("serviceWorker" in navigator && location.protocol.startsWith("http") && !window.embeddedArt){
-  navigator.serviceWorker.register("./sw.js?v=6").catch(()=>{});
+  navigator.serviceWorker.register("./sw.js?v=7").catch(()=>{});
 }
 
 // Preview only established outcomes. Chance draws remain hidden until the player commits.

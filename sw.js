@@ -1,8 +1,8 @@
 "use strict";
-const CACHE = "leng-hai-static-v6";
+const CACHE = "leng-hai-static-v7";
 const files = [
-  "./","./index.html","./styles.css?v=6","./guide.css?v=6","./game.js?v=6",
-  "./engine.js?v=6","./cards.js?v=6","./guide.js?v=6","./assets/qr-generator.js",
+  "./","./index.html","./styles.css?v=7","./guide.css?v=7","./game.js?v=7",
+  "./engine.js?v=7","./cards.js?v=7","./guide.js?v=7","./assets/qr-generator.js",
   "./manifest.webmanifest","./assets/app-icon.svg","./assets/app-icon-192.png",
   "./assets/app-icon-512.png","./assets/leng-hai-offline.html",
   ...["harbor","fjord","scenes","studies","waterfront","energy","port","governance","campus","entity-project-waste-to-energy",

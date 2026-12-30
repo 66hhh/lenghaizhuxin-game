@@ -66,6 +66,13 @@ window.sample = {
       if(!zh&&/[一-龥]/.test($("app").innerText))throw Error("Untranslated text in "+phase);
       if(game&&JSON.stringify(game)!==JSON.stringify(restore(saved)))throw Error("Save mismatch");
       if(game&&phase!=="result"){verifyGauges();verifyLetter()}
+      if(phase==="actions"){
+        for(const button of document.querySelectorAll("[data-build]:not([hidden])")){
+          const item=game.market.find(p=>p.id===button.dataset.build);
+          const price=E.cost(game,item)+" "+(zh?"预算":"budget");
+          if(!button.textContent.includes(price))throw Error("Incorrect build cost or unit");
+        }
+      }
     };
     const click=selector=>{
       const el=document.querySelector(selector);
