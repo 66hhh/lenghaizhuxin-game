@@ -151,7 +151,7 @@ const keys = ["budget",...Object.keys(limits)];
 const lower = k => ["effective","paradox","emissions"].includes(k);
 const met = (k,v) => lower(k)?v<=limits[k]:v>=limits[k];
 const label = (k,short=false)=>({
-  budget:t("预算","Budget"),effective:short?t("有效排放","Effective"):t("有效排放","Effective emissions"),
+  budget:t("预算","Budget"),effective:short?t("有效排放","Emissions"):t("有效排放","Effective emissions"),
   support:short?t("支持","Support"):t("公众支持","Public support"),
   resilience:short?t("韧性","Resilience"):t("系统韧性","Resilience"),
   paradox:t("悖论","Paradox"),emissions:t("账面排放","Recorded emissions")
@@ -184,8 +184,9 @@ function statusBar(){
     <div class="metrics">${keys.map(k=>{
       const ok = k==="budget"?s.budget>0:met(k,s[k]);
       const max={budget:20,effective:20,support:10,resilience:10,paradox:5}[k];
-      return `<button data-open="goals" class="metric ${ok?"ok":"risk"}" aria-label="${label(k)} ${s[k]}">
-        <span>${icon(k,16)}${label(k,true)}</span><div><strong>${s[k]}</strong>${k==="budget"?"":`<small>${lower(k)?"≤":"≥"} ${limits[k]}</small>`}</div>
+      const target=k==="budget"?"":t("目标 ","Goal ")+(lower(k)?"≤":"≥")+limits[k];
+      return `<button data-open="goals" class="metric ${ok?"ok":"risk"}" aria-label="${label(k)} ${s[k]} ${target}">
+        <span>${icon(k,16)}${label(k,true)}</span><div class="reading"><strong>${s[k]}</strong>${target?`<small>${target}</small>`:""}</div>
         <div class="meter"><i style="width:${Math.min(s[k]/max*100,100)}%"></i>${k!=="budget"?`<b style="left:${limits[k]/max*100}%"></b>`:""}</div>
       </button>`}).join("")}</div>
     ${mission()}
@@ -229,13 +230,19 @@ const images={
 };
 function projectInfo(p,full=false){
   const m=E.modifiers(game,p), notes=[];
-  if(m.penalty) notes.push(`<span class="bad">${t("缺少","Missing ")}${nameOf(p.prerequisite)} · ${deltas(p.penalty)}</span>`);
-  if(m.synergy || p.synergy) notes.push((m.synergy?"✓ ":"") + (card(p).synergyText||t("绿色物流联动，排放再减 1","Green freight cuts emissions by 1 more")));
+  if(m.penalty) notes.push(`<span class="bad">${t("缺少","Missing ")}${nameOf(p.prerequisite)}${t("，已计入惩罚"," · penalty included")}${full?" · "+deltas(p.penalty):""}</span>`);
+  if(m.synergy) {
+    const partner=nameOf(p.synergy||"green-logistics");
+    notes.push(t(`已计入与${partner}的联动加成`,`Includes bonus from ${partner}`));
+  }
   if(p.id==="climate-budget") notes.push(t("次年起每年预算 +1","From next year: +1 annual budget"));
-  if(m.engineer) notes.push(t("工程师加成 · 韧性 +1","Engineer · resilience +1"));
-  if(m.discount) notes.push(`${byRole(m.discount).name} · ${label("budget")} −1`);
-  if(p.cat==="港口") notes.push(t("港口负责人支持后少需 1 人","Port Manager cuts the backer target by 1"));
-  return full?notes.map(n=>`<p>${n}</p>`).join(""):notes[0]||"";
+  if(m.engineer) notes.push(t("已计入工程师的韧性加成","Includes the engineer’s resilience bonus"));
+  if(m.discount) notes.push(t(`${byRole(m.discount).name}已减免 1 点预算`,`${byRole(m.discount).name} discount included`));
+  if(p.synergy && !m.synergy) notes.push(card(p).synergyText);
+  if(p.cat==="港口") notes.push(E.need(game,p)<p.actions+(count===4?1:0)?
+    t("港口负责人已将所需人数减 1","Backer target reduced by the Port Manager"):
+    t("港口负责人支持后少需 1 人","With the Port Manager’s backing, one fewer backer is needed"));
+  return full?notes.map(n=>`<p>${n}</p>`).join(""):notes.slice(0,2).join(" · ");
 }
 function supporters(p){return game.contributions[p.id]||[]}
 function canBuild(p){return supporters(p).length>=E.need(game,p) && game.budget>=E.cost(game,p)}
@@ -264,6 +271,7 @@ function marketCard(p){
 function canUndo(){return ["quick","support"].includes(tape.at(-1)?.[0])}
 function turnBoard(){
   const ap=game.players[game.activePlayer].actions, current=game.players[game.activePlayer], last=game.activePlayer===count-1;
+  const endTurn=last?t("结束年度行动","End the year"):t(`交给玩家 ${game.activePlayer+2}`,`Pass to player ${game.activePlayer+2}`);
   const ready=game.market.find(canBuild), who=card(current);
   const prompt=refreshMode?t("选择换掉的项目，已有支持也会移除。","Choose a project to replace. It will lose its backers."):
     ready?t(`${nameOf(ready.id)}可以建设，不消耗行动。`,`Build ${nameOf(ready.id)} now for 0 AP.`):
@@ -286,12 +294,14 @@ function turnBoard(){
         <p>${who.note}</p>
         <div class="aps">${t("剩余行动","Action points")} <b>${ap} / 2</b><i class="${ap?"on":""}"></i><i class="${ap===2?"on":""}"></i></div>
         <div class="minors">${quick("dialogueAction","support",t("公众沟通","Outreach"))}${quick("maintenanceAction","resilience",t("应急维护","Repairs"))}</div>
-        <button class="primary" id="nextPlayerButton" ${dim(refreshMode)}>${last?t("结束年度行动","End the year"):t(`交给玩家 ${game.activePlayer+2}`,`Pass to player ${game.activePlayer+2}`)} ${icon("arrow")}</button>
+        <button class="primary" id="nextPlayerButton" ${dim(refreshMode)}>${endTurn} ${icon("arrow")}</button>
       </aside>
       <div class="market">${game.market.map(marketCard).join("")||t("所有项目牌均已用完。","No projects left.")}</div>
     </div>
     <div class="advice" role="status">${icon("book",16)}<span>${prompt}</span> <button data-open="journal">${t("决策记录","Decision log")} ${icon("arrow",15)}</button></div>
     <div class="recent">${describe(game.logs[0])}</div>
+    <div class="mobileTurn"><b>P${game.activePlayer+1} · ${ap}/2 ${t("行动","AP")}</b>
+      <button class="primary" id="passBelow" ${dim(refreshMode)}>${endTurn} ${icon("arrow",16)}</button></div>
   </section>`;
 }
 function describe(l){
@@ -417,7 +427,7 @@ function show(name){
     }
     case "ask":{
       const [question,detail,yes]=pending.copy();
-      title=question;body=`<p>${detail}</p><div class="dual"><button class="secondary" id="cancel">${t("取消","Cancel")}</button><button class="primary" id="confirm">${yes}</button></div>`;break;
+      title=question;body=`<div class="explanation">${detail}</div><div class="dual"><button class="secondary" id="cancel">${t("取消","Cancel")}</button><button class="primary" id="confirm">${yes}</button></div>`;break;
     }
   }
   panel.dataset.type=name;
@@ -476,7 +486,7 @@ const controls={
   resume:()=>{
     game=restore(saved); count=game.playerCount; mode=saved.mode;tape=[...saved.tape];render(true);
   },
-  nextPlayerButton:pass, auditButton:()=>act("audit"),
+  nextPlayerButton:pass, passBelow:pass, auditButton:()=>act("audit"),
   dialogueAction:()=>act("quick","dialogue"), maintenanceAction:()=>act("quick","maintenance"),
   acceptOil:()=>act("resolveOil",true),declineOil:()=>act("resolveOil",false),
   undo:()=>{if(canUndo()) undo()},backToTurn:undo,
@@ -491,7 +501,7 @@ const controls={
 const navMap={tutorialButton:"tutorial",learn:"tutorial",rulesButton:"rules",conceptButton:"concept",shareButton:"share",journal:"journal",scenario:"scenario",menu:"menu"};
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");
-  if(!b || b.disabled || (e.detail>1 && (b.id==="nextPlayerButton" || b.dataset.eventChoice!==undefined || b.hasAttribute("data-build")))) return;
+  if(!b || b.disabled || (e.detail>1 && (b.id==="nextPlayerButton" || b.id==="passBelow" || b.dataset.eventChoice!==undefined || b.hasAttribute("data-build")))) return;
   const d=b.dataset;
   if(d.count){count=Number(d.count);render();document.querySelector(`[data-count="${count}"]`).focus({preventScroll:true});return}
   if(d.mode){mode=d.mode;panel.close();render();$("scenario").focus({preventScroll:true});return}
@@ -500,7 +510,7 @@ document.addEventListener("click",e=>{
   if(d.eventChoice!==undefined)return act("resolveEvent",Number(d.eventChoice));
   if(d.support)return act("support",d.support);
   if(d.build){
-    if(E.modifiers(game,project(d.build)).penalty) return ask(()=>[t("缺少配套仍要建设？","Build without the prerequisite?"),projectInfo(project(d.build)),t("仍然建设","Build anyway")],()=>act("build",d.build));
+    if(E.modifiers(game,project(d.build)).penalty) return ask(()=>[t("缺少配套仍要建设？","Build without the prerequisite?"),projectInfo(project(d.build),true),t("仍然建设","Build anyway")],()=>act("build",d.build));
     return act("build",d.build);
   }
   if(d.refresh){
@@ -529,5 +539,5 @@ panel.addEventListener("click",e=>{
 });
 syncLang();render();
 if("serviceWorker" in navigator && location.protocol.startsWith("http") && !window.embeddedArt){
-  navigator.serviceWorker.register("./sw.js?v=3").catch(()=>{});
+  navigator.serviceWorker.register("./sw.js?v=4").catch(()=>{});
 }

@@ -60,7 +60,7 @@ window.sample = {
           click("#brand");click("#resume");
           if(JSON.stringify(game)!==before)throw Error("Resume mismatch");
         }
-        click("#nextPlayerButton");
+        click(innerWidth<=760 ? "#passBelow" : "#nextPlayerButton");
       }
       verify("audit");click("#auditButton");
     }

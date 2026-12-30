@@ -85,8 +85,10 @@ select{appearance:none;border:none;background:transparent;border-radius:3px;padd
 .metric:hover{background:#e6eee8}
 .metric+.metric{border-left:1px solid var(--line)}
 .metric>span{gap:6px}
-.metric small{margin-left:6px}
+.reading{display:flex;align-items:center;gap:7px}
+.metric small{border-radius:4px;padding:2px 5px;font-size:12px;background:#edf1ed;color:#3e575a;white-space:nowrap}
 .metric strong{font-size:22px}
+.mobileTurn{display:none}
 .meter{grid-column:1/-1;height:5px;background:#e0e7e2;position:relative}
 .meter i{display:block;background:#328879;height:100%}
 .metric:first-child i{background:#447998}
@@ -188,6 +190,7 @@ body:has(dialog[open]){overflow:hidden}
 .modalTop h2{margin-right:auto;font-size:21px}
 .modalTop button{padding:8px}
 .modalBody{display:grid;gap:16px;padding:26px;overflow-wrap:anywhere;grid-template-columns:minmax(0,1fr)}
+.explanation p+p{margin-top:10px}
 .menuList button{justify-content:space-between;border-bottom:1px solid var(--line);padding:12px}
 .scenarios button{display:grid;grid-template-columns:115px 1fr;align-items:center;gap:15px;padding:10px}
 .scenarios img{height:83px}
@@ -213,7 +216,7 @@ body:has(dialog[open]){overflow:hidden}
   .turnOrder{margin-bottom:12px}
   .metric{padding-block:12px}
 }
-@media(max-width:1180px){
+@media(max-width:1240px){
   .metric{grid-template-columns:1fr;gap:4px;padding:10px 14px}
   .market,.board{gap:10px}
   .council{padding:14px}
@@ -281,7 +284,9 @@ body:has(dialog[open]){overflow:hidden}
   .rail span[aria-current]:after{bottom:-5px}
   .metric{padding:9px 5px;font-size:11px;text-align:center}
   .metric>span{justify-content:center;gap:1px}
-  .metric small{font-size:10px;margin-left:3px}
+  .reading{flex-direction:column;gap:2px}
+  .metric small{font-size:10px;padding:1px 3px}
+  .metric:first-child .reading:after{content:"";height:17px}
   .metric strong{font-size:18px}
   .mission{font-size:12px;padding:7px;gap:3px 12px}
   .decision,.review{grid-template-columns:1fr;min-height:0;margin-top:14px}
@@ -331,6 +336,8 @@ body:has(dialog[open]){overflow:hidden}
   .pair button{min-height:41px}
   .advice{padding:10px;font-size:13px}
   .advice button{display:none}
+  .mobileTurn{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;padding:9px 12px;color:white;background:var(--ink);border-radius:5px;font-size:13px}
+  .mobileTurn button{min-height:42px;padding:9px 12px;font-size:13px}
   .review section+section{border:0}
   .modalTop{padding:12px;gap:6px}
   .modalTop h2{font-size:17px}
