@@ -10,8 +10,8 @@
 
 ## 在线试玩
 
-- **GitHub Pages：** 发布后启用 `https://66hhh.github.io/lenghaizhuxin-game/`
-- **原始在线版：** https://leng-hai-zhu-xin-game.hanb51587.chatgpt.site/
+- **GitHub Pages：** [在线游玩 · Play now](https://66hhh.github.io/lenghaizhuxin-game/)
+- **早期原型：** https://leng-hai-zhu-xin-game.hanb51587.chatgpt.site/
 - **完全离线版：** 下载 [`assets/leng-hai-offline.html`](./assets/leng-hai-offline.html)，无需联网即可打开
 
 ## 游戏概览
@@ -24,6 +24,13 @@
 | 核心指标 | 账面排放、有效排放、公众支持、系统韧性、预算 |
 | 深度转型 | 有效排放 ≤ 6、公众支持 ≥ 4、系统韧性 ≥ 5、悖论 ≤ 2 |
 | 运行环境 | 现代桌面或移动浏览器，无需后端和数据库 |
+
+## 游戏设置
+
+- 界面默认跟随浏览器语言。中文环境显示简体中文，其余显示英文。右上角可随时切换，选择「自动」恢复跟随。
+- 自由局随机洗牌。「邮轮靠岸」要求在第三年前建成电网升级和岸电，「寒潮之前」要求在第四年前建成区域供热和残余垃圾能源回收。两关的挑战目标都包含深度转型，独立于原有结局判定。
+- 选择项目标题查看结算预览。换牌和建设会揭示新牌，无法撤回。交接前可撤回当次支持、公众沟通或应急维护。年末可以返回最后一名玩家的回合，审计后支持清零。
+- 浏览器本地保留一局进度和语言偏好。刷新后从首页继续，结束后可用相同牌序重玩。关闭本地存储或使用隐私模式可能无法保留记录。
 
 ## 核心机制
 
@@ -58,7 +65,10 @@
 ```text
 index.html                页面结构
 styles.css               页面样式
-game.js                  游戏数据与逻辑
+cards.js                 中英文卡牌数据
+engine.js                回合规则、预览与结算
+game.js                  界面、语言与本地进度
+guide.js / guide.css     教学、规则和实体卡
 sw.js                    离线缓存
 manifest.webmanifest     Web App 配置
 assets/                  图片、图标、二维码工具与单文件离线版
@@ -85,4 +95,4 @@ assets/                  图片、图标、二维码工具与单文件离线版
 
 **Cold Seas, New Cities: Nordic Transition** is a cooperative climate-governance browser game for 3–4 players. Across five years, players balance emissions, public support, infrastructure resilience and limited budgets while deciding whether oil dividends should finance a greener future.
 
-The game is inspired by sustainable urban practices in Copenhagen and Oslo and is designed for education, workshops and public discussion. The current interface is primarily in Chinese.
+The game is inspired by sustainable urban practices in Copenhagen and Oslo and is designed for education, workshops and public discussion. The game follows your browser language (Chinese or English). Use the language menu to override it at any time. Play a shuffled campaign or try the fixed decks Port of Call and Before the Frost. Share one device, passing it after each turn.

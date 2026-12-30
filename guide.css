@@ -1,0 +1,151 @@
+/* The same panels also appear in narrow embeds and in the offline edition. */
+.lh-tour, .lh-rules, .lh-deck {
+  min-width: 0;
+  color: var(--ink);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.lh-tour, .lh-rules { container-type: inline-size; }
+.lh-tour h3, .lh-rules h3, .lh-deck h3 {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 750;
+  line-height: 1.22;
+  text-wrap: balance;
+}
+.lh-tour p, .lh-rules p, .lh-deck p { margin: 0; text-wrap: pretty; }
+.lh-tour :is(dl, dd), .lh-rules :is(dl, dd) { margin: 0; }
+.lh-tour .lh-panorama {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3.8;
+  min-height: 108px;
+  max-height: 25vh;
+  object-fit: cover;
+  margin-bottom: 18px;
+}
+.lh-tour h3 { font-size: clamp(20px, 4.2cqw, 26px); margin-bottom: 10px; }
+.lh-tour p { font-size: 15px; line-height: 1.65; }
+.lh-tour .lh-compare, .lh-targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--line);
+  border: 1px solid var(--line);
+}
+.lh-tour dl.lh-compare, .lh-tour .lh-targets, .lh-rules .lh-targets { margin-top: 16px; }
+.lh-compare:has(> :nth-child(3)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.lh-compare > div {
+  background: #fffdf7;
+  padding: 12px 14px;
+  font-size: 14px;
+}
+.lh-compare dt { font-weight: 750; }
+.lh-compare dd { color: var(--muted); }
+.lh-targets { border-color: var(--ink); background: #456068; }
+.lh-targets > div {
+  background: var(--ink);
+  padding: 12px;
+  color: var(--paper);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.lh-targets dt { font-size: 13px; }
+.lh-targets dd { color: var(--sea); font-weight: 750; font-size: 23px; }
+@container (min-width: 495px) {
+  .lh-targets { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@container (max-width: 390px) {
+  .lh-tour .lh-compare { grid-template-columns: minmax(0, 1fr); }
+  .lh-compare > div {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 3px 8px;
+    flex-wrap: wrap;
+    padding: 9px 12px;
+  }
+  .lh-targets > div { padding: 8px 10px; }
+}
+
+.lh-rules { font-size: 14px; line-height: 1.65; }
+.lh-rules section + section { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 18px; }
+.lh-rules h3 { font-size: 19px; margin-bottom: 9px; }
+.lh-rules p + p { margin-top: 8px; }
+.lh-rules .lh-actions, .lh-crew { padding: 0; list-style: none; margin: 12px 0; }
+.lh-actions > div, .lh-crew li {
+  display: grid;
+  grid-template-columns: 5.3em minmax(0, 1fr);
+  gap: 10px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.lh-actions dt { font-weight: 750; }
+.lh-crew li { grid-template-columns: 34px minmax(0, 1fr); }
+.lh-crew li > span {
+  align-self: start;
+  text-align: center;
+  background: var(--ink);
+  color: var(--sea);
+  padding: 3px;
+  font: 700 13px/1.5 ui-monospace, monospace;
+}
+.lh-crew p { color: var(--muted); }
+
+.lh-deck {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 14px;
+}
+.lh-deck article {
+  --stripe: var(--sea);
+  min-width: 0;
+  background: #fffdf7;
+  border: 1px solid var(--ink);
+  break-inside: avoid;
+}
+.lh-deck article:nth-child(2) { --stripe: var(--orange); }
+.lh-deck article:nth-child(3) { --stripe: #9abde3; }
+.lh-deck article:nth-child(4) { --stripe: #eec753; }
+.lh-deck .lh-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 9px 11px;
+  background: var(--ink);
+  color: var(--paper);
+  border-top: 5px solid var(--stripe);
+  font-size: 12px;
+}
+.lh-band span { font: 650 10px/1.3 ui-monospace, monospace; letter-spacing: .025em; }
+.lh-deck img { display: block; width: 100%; height: auto; object-fit: cover; }
+.lh-deck .lh-face { padding: 14px; }
+.lh-deck h3 { font-size: 19px; }
+.lh-deck strong {
+  display: block;
+  border-block: 1px solid var(--line);
+  margin: 13px 0 10px;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.lh-deck p { font-size: 14px; }
+@media print {
+  .lh-deck {
+    max-width: 156mm;
+    margin-inline: auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 96mm;
+    gap: 4mm;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .lh-deck img { height: 38mm; }
+  .lh-deck .lh-face { padding: 3mm; }
+  .lh-deck h3 { font-size: 13pt; }
+  .lh-deck strong { font-size: 9pt; margin: 2mm 0; padding: 1.5mm 0; }
+  .lh-deck p { font-size: 10pt; line-height: 1.35; }
+}

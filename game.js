@@ -1,608 +1,533 @@
 "use strict";
-
-const roleRules = {
-  planner: "每年首个公共空间或交通项目，建设费用－1。",
-  engineer: "每年首个能源或基础设施项目落地后，系统韧性＋1。",
-  port: "该玩家参与支持港口项目时，所需支持数－1。",
-  budget: "每年首次建设项目，费用－1。"
+const $ = id => document.getElementById(id);
+const panel = $("panel");
+const baseUrl = "https://66hhh.github.io/lenghaizhuxin-game/";
+const storage = {
+  read(key){try {return JSON.parse(localStorage.getItem("coldseas."+key))} catch {return null}},
+  write(key,data){try {localStorage.setItem("coldseas."+key,JSON.stringify(data)); return true} catch {return false}}
 };
+let preference = storage.read("language") || "auto";
+let zh;
+function syncLang() {
+  zh = preference === "zh" || (preference !== "en" && /^(zh|cmn|yue)(-|$)/i.test(navigator.languages?.[0] || navigator.language));
+  document.documentElement.lang = zh ? "zh-CN" : "en";
+  document.title = t("冷海筑新：北境转型","Cold Seas, New Cities — Nordic Transition");
+}
+function t(c,e) { return zh ? c : e; }
+function card(obj) { return zh ? obj : cardEN[obj.id]; }
+const cat = label => zh ? label : categoryEN[label];
+const project = id => projects.find(p => p.id === id);
+const nameOf = id => card(project(id)).title;
+const eventName = id => card(events.find(e=>e.id===id)).title;
+const byRole = id => card(roles.find(r=>r.id===id));
+const art = name => window.embeddedArt?.[name] || `./assets/${name}.webp`;
+const pad = n => String(n).padStart(2,"0");
+const year = n => t(`第 ${n} 年`,`Year ${n}`);
+const player = n => t(`玩家 ${n+1}`,`Player ${n+1}`);
+const fmt = n => n>0 ? "+"+n : String(n).replace("-","−");
+const dim = off => off ? "disabled" : "";
+const paths = {
+  planner:"M3 19V8l6-4 6 4 6-4v13l-6 4-6-4-6 3zM9 4v13m6-9v13",
+  engineer:"M13 2 4 14h7l-1 8 10-13h-8l1-7Z",
+  port:"M3 13l9-3 9 3-2 5M5 18l-2-5m3-1V6h12v6M10 6V3h4v3M2 20q2 3 5 0 3 3 5 0 3 3 5 0 3 3 5 0M12 10v7",
+  budget:"M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 1-2-2V5zm0 0a2 2 0 0 0 2 2h13M8 11h7m-7 4h5",
+  support:"M2 20v-2a5 5 0 0 1 5-5h3a5 5 0 0 1 5 5v2M12 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0M16 4q5 3 0 6m1 3q5 1 5 7",
+  resilience:"M12 2 3.5 6v5q0 7 8.5 11 8.5-4 8.5-11V6L12 2zm-4 10 3 3 5-6",
+  effective:"M4 18a4 4 0 0 1 1-8 7 7 0 0 1 13-1 5 5 0 0 1 0 10H6m6-10v7m-3-3 3 3 3-3",
+  paradox:"M12 2S5 11 5 15a7 7 0 1 0 14 0c0-4-7-13-7-13Zm-3 13q0 3 3 3",
+  time:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
+  book:"M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14",
+  screen:"M2 4h20v13H2ZM8 21h8m-4-4v4",
+  globe:"M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-9 10 0 20 9-10 0-20",
+  arrow:"M3 12h18m-7-7 7 7-7 7", down:"m6 9 6 6 6-6",
+  share:"M12 15V2M7 7l5-5 5 5M4 11v10h16V11", check:"M4 13l5 5L20 6",
+  tutorial:"M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 8v8l6-4-6-4",
+  cards:"M9 6h11v15H9zM6 16 2 5l11-3 1 2m.5 6 2.5 3.5-2.5 3.5-2.5-3.5 2.5-3.5Z",
+  history:"M2 5v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 1.5",
+  undo:"M8 4 2 10l6 6M3 10h11q8 0 8 10",
+  refresh:"M20 4v6h-6m-11 4a9.2 9.2 0 0 0 17 3M4 20v-6h6m11-4A9.2 9.2 0 0 0 4 7",
+  list:"M4 6h16M4 12h16M4 18h16",close:"m6 6 12 12M18 6 6 18",
+  home:"M3 11 12 3l9 8M5 10v11h5v-7h4v7h5V10",
+  pin:"M12 22s7-7 7-13A7 7 0 0 0 5 9c0 6 7 13 7 13ZM14 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0"
+};
+function icon(key,size=18) {
+  return `<svg class="icon" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
+}
 
-const roles = [
-  { id: "planner", code: "PL", name: "城市空间规划师", note: roleRules.planner },
-  { id: "engineer", code: "EN", name: "能源与水务工程师", note: roleRules.engineer },
-  { id: "port", code: "PO", name: "港口运营负责人", note: roleRules.port },
-  { id: "budget", code: "CB", name: "气候预算官", note: roleRules.budget }
-];
+// Replay validated decisions. Saved text is never injected into the page.
+const E = Engine;
+let game = null, tape = [], saved = storage.read("campaign3"), count = 3, mode = "classic";
+let refreshMode = false, modal = "", tutorial = 0, pending = null, selected = null, noticeTimer;
+const seeds = { harbor: "PORT-967", heat: "HEAT-2403" };
+function scenarios() {
+  return {
+    classic: [t("自由局","Open play"), t("随机抽取项目和事件，在五年内完成深度转型。","A fresh deck of projects and events. Meet the four targets in five years."),"port"],
+    harbor: [t("邮轮靠岸","Port of call"),t("在第 3 年邮轮旺季前建好电网容量升级和港口岸电，并完成深度转型。","Build Grid Upgrade and Shore Power before year 3. Finish with a deep transition."),"entity-event-port-power-peak"],
+    heat: [t("寒潮之前","Before the frost"),t("在第 4 年寒潮前建成区域供热网络和残余垃圾能源回收，并完成深度转型。","Build District Heating and Waste-to-Energy Plant before year 4. Finish with a deep transition."),"entity-project-waste-to-energy"]
+  };
+}
+function restore(save){
+  if (!save || ![3,4].includes(save.count) || typeof save.mode!=="string" || !Object.hasOwn(scenarios(),save.mode) ||
+    typeof save.seed!=="string" || !/^[\w-]{1,32}$/.test(save.seed) ||
+    !Array.isArray(save.tape) || save.tape.length>200) return null;
+  try {
+    const s=E.create(save.count,save.seed);
+    for(const [action,arg] of save.tape) {
+      if(!["resolveEvent","resolveOil","support","build","quick","refresh","pass","audit"].includes(action) ||
+        !E[action](s,arg)) return null;
+    }
+    return s;
+  } catch {return null}
+}
+function saveGame(){
+  saved = { count:game.playerCount, seed:game.seed, mode, tape:[...tape] };
+  if(!storage.write("campaign3",saved)) flash(t("浏览器未允许存档，请勿刷新。","Saving unavailable. Keep this tab open."));
+}
+function start(seed=seeds[mode] || Math.random().toString(36).slice(2,10)){
+  game=E.create(count,seed);
+  tape=[]; refreshMode=false;
+  saveGame(); render(true);
+}
+function returnHome(){
+  game=null; refreshMode=false; render(true);
+}
+function act(action,arg){
+  if(!E[action](game,arg)) return;
+  tape.push([action,arg]); refreshMode=false;
+  saveGame();
+  render(["pass","audit","resolveEvent","resolveOil"].includes(action));
+}
+function flash(msg) {
+  const box=$("notice");
+  clearTimeout(noticeTimer); box.textContent=msg;
+  noticeTimer=setTimeout(()=>box.textContent="",2500);
+}
+function langSelect(id){
+  return `<label class="lang">${icon("globe",17)}<select aria-label="Language · 语言" id="${id}">
+    ${[["auto",t("自动","Auto")],["zh","中文"],["en","English"]].map(([key,label])=>`<option value="${key}" ${key===preference?"selected":""}>${label}</option>`).join("")}</select>${icon("down",14)}</label>`;
+}
+function nav(id,key,label,cls=""){
+  return `<button class="nav ${cls}" id="${id}" aria-label="${label}" title="${label}">${icon(key)}<span>${label}</span></button>`;
+}
+function header(){
+  return `<div class="navinner">
+    <button id="brand" aria-label="${t("回到首页","Home")}"><img src="${window.embeddedArt?.logo || "./assets/app-icon.svg"}" width="36" height="36" alt="">${t("冷海筑新","Cold Seas, New Cities")}</button>
+    <nav>${nav("tutorialButton","tutorial",t("快速教学","Tutorial"),"wideNav")}
+    ${nav("rulesButton","book",t("规则","Rules"),"wideNav")}
+    ${game?nav("journal","history",t("记录","Log")):nav("conceptButton","cards",t("实体卡","Cards"),"wideNav")}
+    ${nav("shareButton","share",t("分享","Share"),"wideNav")}
+    ${langSelect("lang")}
+    ${nav("menu","list",t("菜单","Menu"),game?"":"mobileNav")}</nav></div>`;
+}
+function setup(){
+  const ongoing=restore(saved), config=scenarios()[mode];
+  return `<section class="setup">
+    <div class="cover" style="--cover:url('${art(config[2])}')">
+      <div class="place">${icon("pin",16)} ${mode==="heat"?"COPENHAGEN　55°40′ N":"OSLO　59°55′ N"}</div>
+      <div class="coverText">
+        <div class="eyeline">${t("北欧城市实践　/　合作策略游戏","A cooperative climate game")}</div>
+        <h1>${t("北境转型","Nordic<br>Transition")}</h1>
+        <p>${t("五年，一座北欧港城。你们要让船舶用上岸电，为街区接通供热。预算吃紧时，要不要用石油红利为减排买单？","Five years. One Nordic port. Switch ships to shore power and heat homes with waste heat. When funds run low, will you pay for a cleaner city with oil money?")}</p>
+        <div class="facts"><span>${icon("support")}${t("3–4 人","3–4 players")}</span><span>${icon("time")}${t("25–35 分钟","25–35 min")}</span><span>${icon("screen")}${t("同屏轮流","Pass & play")}</span></div>
+      </div>
+    </div>
+    <div class="setupForm"><div class="roster">
+      ${ongoing?`<button class="resume" id="resume">${icon("history")}<b>${ongoing.phase==="result"?t("查看上局","Last result"):t("继续上局","Resume")}</b> · ${year(ongoing.round)} · ${ongoing.playerCount}${t(" 人","P")} ${icon("arrow")}</button>`:""}
+      <div class="eyeline">${t("游戏设置","Game setup")}</div>
+      <h2>${t("组建委员会","Form your council")}</h2>
+      <div class="formrow"><b>${t("玩家人数","Players")}</b><div class="toggle">${[3,4].map(n=>`<button data-count="${n}" aria-pressed="${n===count}">${n}${t(" 人","")}</button>`).join("")}</div></div>
+      <div class="rolegroup">${roles.slice(0,count).map((r,i)=>`<div class="member">
+        <div class="token ${r.id}">${icon(r.id,24)}</div><div><b>${card(r).name}</b><small>${card(r).note}</small></div><span>P${i+1}</span></div>`).join("")}</div>
+      <button id="scenario">${icon("cards",20)}${t("剧本","Scenario")}<b>${config[0]}</b>${icon("down")}</button>
+      ${mode!=="classic"?`<p class="small">${config[1]}</p>`:""}
+      <button class="primary" id="startButton">${t("开始新游戏","Start game")}${icon("arrow",23)}</button>
+      <button class="learn" id="learn">${icon("tutorial")}${t("第一次玩？快速了解规则","New here? Take the quick tour")}</button>
+    </div></div>
+  </section>`;
+}
 
-const projects = [
-  { id:"blue-green", title:"蓝绿滨水空间", city:"哥本哈根", code:"CPH · SHORE · 01", cat:"公共空间", tone:"public", cost:3, actions:2, effect:{emissions:-1,resilience:2,support:1}, text:"让滨水空间同时承担公共活动与暴雨调蓄。", tags:["海岸线","韧性"] },
-  { id:"walkway", title:"步行岸线连通", city:"哥本哈根", code:"CPH · SHORE · 02", cat:"公共空间", tone:"public", cost:2, actions:2, effect:{emissions:-1,support:2}, text:"用连续步行网络把城市生活重新引向海岸。", tags:["海岸线","慢行"] },
-  { id:"floodscape", title:"城市防洪景观", city:"哥本哈根", code:"CPH · SHORE · 03", cat:"基础设施", tone:"public", cost:3, actions:2, effect:{resilience:3}, synergy:"blue-green", synergyText:"已建蓝绿滨水空间：公众支持＋1", text:"把极端降雨防护嵌入日常城市景观。", tags:["防洪","适应"] },
-  { id:"arc", title:"残余垃圾能源回收", city:"哥本哈根", code:"CPH · ENERGY · 04", cat:"能源", tone:"energy", cost:3, actions:2, effect:{emissions:-1,resilience:1}, synergy:"district-heat", synergyText:"与区域供热联动：排放再−1", text:"回收残余垃圾中的能量，但必须警惕对焚烧能力的路径依赖。", tags:["ARC","循环"] },
-  { id:"district-heat", title:"区域供热网络", city:"哥本哈根", code:"CPH · ENERGY · 05", cat:"能源", tone:"energy", cost:4, actions:3, effect:{emissions:-2,resilience:1}, synergy:"arc", synergyText:"接入能源回收：韧性再＋1", text:"把分散余热组织成覆盖城市的系统能力。", tags:["HOFOR","供热"] },
-  { id:"water-monitor", title:"智慧供水监测", city:"哥本哈根", code:"CPH · WATER · 06", cat:"基础设施", tone:"energy", cost:2, actions:2, effect:{resilience:2}, text:"用实时监测减少漏损，并提前发现系统风险。", tags:["HOFOR","水务"] },
-  { id:"bike", title:"自行车主干网络", city:"哥本哈根", code:"CPH · STREET · 07", cat:"交通", tone:"public", cost:2, actions:2, effect:{emissions:-2,support:1}, text:"让低碳交通成为日常便利，而不是额外牺牲。", tags:["街道","出行"] },
-  { id:"harbor-bus", title:"电动港口巴士", city:"哥本哈根", code:"CPH · STREET · 08", cat:"交通", tone:"port", cost:3, actions:2, effect:{emissions:-2,support:1}, prerequisite:"grid", penalty:{resilience:-1}, text:"连接两岸公共空间，但新增电力需求必须被系统接住。", tags:["水上交通","电动化"] },
-  { id:"slow-street", title:"社区慢行街区", city:"哥本哈根", code:"CPH · STREET · 09", cat:"公共空间", tone:"public", cost:2, actions:2, effect:{emissions:-1,support:2}, text:"以街道尺度改善步行体验与邻里交往。", tags:["街道","社区"] },
-  { id:"climate-budget", title:"年度气候预算", city:"奥斯陆", code:"OSL · GOVERN · 10", cat:"治理", tone:"governance", cost:3, actions:2, effect:{support:1}, special:"audit", text:"把减排责任写入年度财政过程；从下一年起，每年额外获得 1 点预算。", tags:["CONCITO","治理"] },
-  { id:"dashboard", title:"城市排放信息平台", city:"奥斯陆", code:"OSL · GOVERN · 11", cat:"治理", tone:"governance", cost:1, actions:2, effect:{support:1}, special:"insight", text:"公开进度、暴露缺口，让下一步决策有迹可循。", tags:["透明度","数据"] },
-  { id:"hearing", title:"公众参与听证", city:"奥斯陆", code:"OSL · GOVERN · 12", cat:"治理", tone:"governance", cost:2, actions:2, effect:{support:2}, text:"让转型成本与收益在方案落地前得到讨论。", tags:["协商","公平"] },
-  { id:"shore-power", title:"港口岸电系统", city:"奥斯陆", code:"OSL · PORT · 13", cat:"港口", tone:"port", cost:4, actions:3, effect:{emissions:-3}, prerequisite:"grid", penalty:{resilience:-2}, text:"船舶靠港时关闭辅机，但岸上电力系统必须先做好准备。", tags:["奥斯陆港","岸电"] },
-  { id:"grid", title:"电网容量升级", city:"奥斯陆", code:"OSL · GRID · 14", cat:"基础设施", tone:"port", cost:3, actions:3, effect:{resilience:2}, text:"为岸电、电动交通与新设施留出可靠容量。", tags:["电网","配套"] },
-  { id:"green-logistics", title:"绿色物流走廊", city:"奥斯陆", code:"OSL · PORT · 15", cat:"港口", tone:"port", cost:3, actions:2, effect:{emissions:-2,resilience:1}, text:"把港内设备、道路运输和仓储协同纳入转型。", tags:["物流","协同"] },
-  { id:"co2-chain", title:"CO₂运输链试点", city:"奥斯陆", code:"OSL · PORT · 16", cat:"港口", tone:"port", cost:4, actions:3, effect:{emissions:-2,resilience:1}, prerequisite:"green-logistics", penalty:{support:-1}, text:"连接捕集、运输与封存环节，检验新型基础设施链条。", tags:["港口","试点"] },
-  { id:"campus-energy", title:"校园能源监测", city:"带回校园", code:"THU · CAMPUS · 17", cat:"校园", tone:"campus", cost:2, actions:2, effect:{emissions:-1,support:1}, special:"campus", text:"把系统观念带回校园，从可见数据开始行动。", tags:["校园","监测"] },
-  { id:"campus-network", title:"校园低碳行动网络", city:"带回校园", code:"THU · CAMPUS · 18", cat:"校园", tone:"campus", cost:2, actions:2, effect:{support:2,resilience:1}, text:"让技术方案、学生参与和制度安排形成长期协作。", tags:["校园","共建"] }
-];
+const limits = {effective:6, support:4, resilience:5, paradox:2};
+const keys = ["budget",...Object.keys(limits)];
+const lower = k => ["effective","paradox","emissions"].includes(k);
+const met = (k,v) => lower(k)?v<=limits[k]:v>=limits[k];
+const label = (k,short=false)=>({
+  budget:t("预算","Budget"),effective:short?t("有效排放","Effective"):t("有效排放","Effective emissions"),
+  support:short?t("支持","Support"):t("公众支持","Public support"),
+  resilience:short?t("韧性","Resilience"):t("系统韧性","Resilience"),
+  paradox:t("悖论","Paradox"),emissions:t("账面排放","Recorded emissions")
+})[k];
+function diff(after,before=E.snapshot(game)) {
+  return Object.fromEntries(keys.map(k=>[k,after[k]-before[k]]));
+}
+function deltas(changes,exclude=""){
+  const items=keys.filter(k=>k!==exclude && changes[k]).map(k=>
+    `<span class="delta ${(lower(k)?changes[k]<0:changes[k]>0)?"good":"bad"}">${label(k,true)} <b>${fmt(changes[k])}</b></span>`);
+  return items.join("") || `<span class="delta">${t("指标不变","No change")}</span>`;
+}
+function mission(){
+  if(mode==="classic") return "";
+  const [deadline,ids]=mode==="harbor"?[3,["grid","shore-power"]]:[4,["district-heat","arc"]];
+  const done=id=>game.built.some(p=>p.id===id && p.builtRound<deadline);
+  const complete=ids.every(done), expired=game.round>=deadline || game.phase==="result";
+  return `<div class="mission"><b>${scenarios()[mode][0]} · ${complete?t("建设目标达成","Build goal met"):expired?t("错过建设期限","Deadline missed"):t(`第 ${deadline} 年前建成`,`Build before year ${deadline}`)}</b>
+    ${ids.map(id=>`<span>${done(id)?"✓":expired?"×":"○"} ${nameOf(id)}</span>`).join("")}
+    ${game.phase==="result"?`<strong>${complete&&E.level(game)==="success"?t("挑战成功","Challenge won"):t("挑战未完成","Challenge incomplete")}</strong>`:""}</div>`;
+}
+function statusBar(){
+  const s=E.snapshot(game);
+  const phases=["event","oil","actions","audit"];
+  const phasesText=t(["城市事件","资金选择","行动与建设","年度审计"],["Event","Funding","Actions & builds","Audit"]);
+  return `<section class="status">
+    <div class="rail"><b>${year(game.round)} <i>/ 5</i></b>
+    ${phases.map((p,i)=>`<span ${game.phase===p?'aria-current="step"':""}>${phasesText[i]}</span>`).join("")}
+    <button data-open="city">${t("已建","Built")} ${game.built.length} ${icon("cards",16)}</button></div>
+    <div class="metrics">${keys.map(k=>{
+      const ok = k==="budget"?s.budget>0:met(k,s[k]);
+      const max={budget:20,effective:20,support:10,resilience:10,paradox:5}[k];
+      return `<button data-open="goals" class="metric ${ok?"ok":"risk"}" aria-label="${label(k)} ${s[k]}">
+        <span>${icon(k,16)}${label(k,true)}</span><div><strong>${s[k]}</strong>${k==="budget"?"":`<small>${lower(k)?"≤":"≥"} ${limits[k]}</small>`}</div>
+        <div class="meter"><i style="width:${Math.min(s[k]/max*100,100)}%"></i>${k!=="budget"?`<b style="left:${limits[k]/max*100}%"></b>`:""}</div>
+      </button>`}).join("")}</div>
+    ${mission()}
+  </section>`;
+}
+const eventArt = {rain:"waterfront", "energy-price":"energy",construction:"campus",cruise:"port",sorting:"entity-project-waste-to-energy","grid-peak":"entity-event-port-power-peak","budget-cut":"governance",civic:"campus",cold:"energy",target:"governance"};
+function eventBoard(){
+  const e=game.currentEvent, text=card(e), ok=e.conditional&&E.has(game,e.conditional.project);
+  const income=game.logs.find(l=>l.round===game.round&&l.type==="income");
+  return `<article class="decision">
+    <div class="scene" style="--cover:url('${art(eventArt[e.id])}')"><span>${t("年度事件","City event")}　${pad(game.round)} / 05</span></div>
+    <div class="decisioncopy">
+      <div class="eyeline">${e.choice?t("委员会表决","Council vote"):t("城市应对","City response")}</div>
+      <h2>${text.title}</h2><p>${text.text}</p>
+      ${e.choice?`<p class="small">${text.effectText}</p>`:`<p class="outcome"><b>${nameOf(e.conditional.project)} · ${ok?t("已建","Built"):t("未建","Not built")}</b>${ok?text.resultText:text.failureText}</p>`}
+      <div class="decisions">${(text.choice||[null]).map((c,i)=>`<button data-event-choice="${i}"><span>${c?c.label:t("确认影响，进入资金选择","Apply effects & continue")}${icon("arrow")}</span><div>${deltas(diff(E.eventPreview(game,i)))}</div></button>`).join("")}</div>
+      <p class="small">${income?t(`本年拨款到账 ${income.diff.budget||0}，现有预算 ${game.budget}。`,`Funds received this year: ${income.diff.budget||0}. Available budget: ${game.budget}.`):t("五年目标：有效排放 ≤ 6、支持 ≥ 4、韧性 ≥ 5、悖论 ≤ 2。","Five-year targets: effective emissions ≤ 6, support ≥ 4, resilience ≥ 5, paradox ≤ 2.")}</p>
+    </div></article>`;
+}
+function oilBoard(){
+  const next=E.oilPreview(game,true);
+  return `<article class="decision">
+    <div class="scene" style="--cover:url('${art("entity-paradox-oil-dividend")}')"><span>${t("北海油田","North Sea")}　${pad(game.round)} / 05</span></div>
+    <div class="decisioncopy">
+      <div class="inlineLog">${card(game.currentEvent).title} ${deltas(game.logs[0].diff)}</div>
+      <h2>${t("接受石油红利？","Take the oil dividend?")}</h2>
+      <p>${t("每次接受都会增加 1 点悖论，计入有效排放。前三次依次获得 3、2、1 点预算，之后每次只增加 1。","Each dividend adds one paradox point to effective emissions. You get 3 budget the first time, 2 the next, then 1 each time.")}</p>
+      <div class="forecast">${["budget","paradox","effective"].map(k=>`<span>${label(k,true)}<b>${E.snapshot(game)[k]} → ${next[k]}</b></span>`).join("")}</div>
+      ${next.paradox>2?`<p class="warning">${t("接受后悖论将超标，本局最高只能达成有限转型。","Taking this dividend puts a deep transition out of reach.")}</p>`:""}
+      <div class="dual"><button class="secondary" id="declineOil">${t("拒绝红利","Decline")}</button><button class="primary" id="acceptOil">${t("接受","Accept")} · ${label("budget")} ${fmt(next.budget-game.budget)}</button></div>
+      <button class="link" data-open="market">${t("先看今年能建什么","Preview available projects")} ${icon("arrow",16)}</button>
+    </div></article>`;
+}
 
-const events = [
-  { id:"rain", title:"极端降雨", text:"短时强降雨逼近城市滨水区。", effectText:"若缺少适应项目，需要在预算和公众信任之间选择。", choice:[
-    { label:"紧急加固", detail:"预算 −2，韧性 ＋1", effect:{budget:-2,resilience:1} },
-    { label:"承担损失", detail:"韧性 −1，公众支持 −1", effect:{resilience:-1,support:-1} }
-  ]},
-  { id:"energy-price", title:"能源价格上涨", text:"进口能源价格快速波动，城市运行成本承压。", effectText:"区域供热系统可以缓冲冲击。", conditional:{project:"district-heat", success:{budget:1}, failure:{budget:-2}}, resultText:"区域供热已建成，城市获得系统红利。" },
-  { id:"construction", title:"施工扰民争议", text:"多项基础设施同时开工，居民对噪声和绕行表达不满。", effectText:"选择放慢建设，或投入额外沟通。", choice:[
-    { label:"增加沟通", detail:"预算 −1，公众支持 ＋1", effect:{budget:-1,support:1} },
-    { label:"维持工期", detail:"公众支持 −1", effect:{support:-1} }
-  ]},
-  { id:"cruise", title:"邮轮旺季", text:"港口迎来客流与收入，也迎来靠港排放。", effectText:"岸电将改变这笔收益的代价。", conditional:{project:"shore-power", success:{budget:2}, failure:{budget:2,emissions:1}}, resultText:"岸电投入运行，港口收入不再附带额外靠港排放。" },
-  { id:"sorting", title:"垃圾分类率提升", text:"源头分类改善，进入焚烧系统的残余垃圾减少。", effectText:"循环体系进步，也要求能源设施调整运行逻辑。", conditional:{project:"arc", success:{support:1,budget:-1}, failure:{support:1}}, resultText:"能源回收设施需要追加调整预算，但公众认可度上升。" },
-  { id:"grid-peak", title:"港口用电高峰", text:"岸电、车辆与仓储设备同时提高用电需求。", effectText:"若已完成电网容量升级，系统韧性＋1；若尚未完成，系统韧性－1。", conditional:{project:"grid", success:{resilience:1}, failure:{resilience:-1}}, resultText:"已完成电网容量升级，系统韧性＋1。", failureText:"尚未完成电网容量升级，系统韧性－1。" },
-  { id:"budget-cut", title:"财政预算削减", text:"经济放缓，年度可用资金减少。", effectText:"你们可以守住重点项目，或分散风险。", choice:[
-    { label:"集中重点", detail:"预算 −1，公众支持 −1", effect:{budget:-1,support:-1} },
-    { label:"延后维护", detail:"预算不变，韧性 −1", effect:{resilience:-1} }
-  ]},
-  { id:"civic", title:"青年气候倡议", text:"学生与社区联合要求城市公开转型进展。", effectText:"公开数据与气候预算会提高回应能力。", conditional:{project:"dashboard", success:{support:2}, failure:{support:-1}}, resultText:"公开平台使讨论建立在共同事实之上。" },
-  { id:"cold", title:"冬季寒潮", text:"连续低温考验供热与电力保障。", effectText:"能源系统联动比单项设施更重要。", conditional:{project:"district-heat", success:{resilience:1}, failure:{resilience:-2}}, resultText:"区域供热网络稳定运行，城市经受住了寒潮。" },
-  { id:"target", title:"减排目标提前", text:"议会要求将关键节点提前一个年度。", effectText:"立即承诺会提高信心，但也压缩财政空间。", choice:[
-    { label:"接受提前", detail:"公众支持 ＋2，预算 −2", effect:{support:2,budget:-2} },
-    { label:"坚持节奏", detail:"公众支持 −1，韧性 ＋1", effect:{support:-1,resilience:1} }
-  ]}
-];
-
-const tutorialSlides = [
-  {
-    kicker:"第 1 步 / 处理年度事件",
-    title:"先一起读事件，再选择城市如何回应。",
-    text:"每年从事件开始。事件选择会立刻改变预算、公众支持或韧性；所有人共同讨论，由当前设备操作者点击答案。",
-    visual:`<div class="tutorial-example"><span>事件出现</span><i>→</i><span>团队讨论</span><i>→</i><b>选择并结算</b></div>`
-  },
-  {
-    kicker:"第 2 步 / 决定石油分红",
-    title:"预算会增加，但收益逐次递减。",
-    text:"本局第 1 次接受获得 3 预算，第 2 次获得 2 预算，第 3 次起只获得 1 预算；每次都增加 1 悖论。有效排放＝账面排放＋悖论。",
-    visual:`<div class="tutorial-equation"><span>账面排放</span><b>＋</b><span>悖论</span><b>＝</b><strong>有效排放 ≤ 6</strong></div>`
-  },
-  {
-    kicker:"第 3 步 / 当前玩家使用行动",
-    title:"每人每年有 2 点行动。",
-    text:"行动可以用于支持项目、公众沟通、应急维护，或每年一次刷新市场。对同一项目，同一玩家本年度只能支持一次，必须由不同玩家合作。",
-    visual:`<div class="tutorial-metrics"><span>项目支持 <b>1 行动</b></span><span>公众沟通 <b>1行动＋1预算</b></span><span>应急维护 <b>1行动＋1预算</b></span></div>`
-  },
-  {
-    kicker:"第 4 步 / 支付预算并落地",
-    title:"支持填满后，落地项目不消耗行动。",
-    text:"橙色支持格达到要求后，点击“支付并落地”即可结算。角色能力按团队每年触发，不取决于谁点击落地；港口负责人仍需亲自参与支持。",
-    visual:`<div class="tutorial-role-rules"><span>${roleRules.planner}</span><span>${roleRules.engineer}</span><span>${roleRules.port}</span><span>${roleRules.budget}</span></div><div class="tutorial-example system"><span>不同玩家支持 ■■</span><i>→</i><span>支付预算</span><i>→</i><b>立即落地 · 0行动</b></div>`
-  },
-  {
-    kicker:"第 5 步 / 传递设备与审计",
-    title:"完成行动后交给下一位。",
-    text:"最后一名玩家结束行动后，点击“年度审计”。五年后共同检查：有效排放不超过 6、支持至少 4、韧性至少 5、悖论不超过 2。",
-    visual:`<div class="tutorial-metrics"><span class="carbon">有效排放 <b>≤6</b></span><span>支持 <b>≥4</b></span><span>韧性 <b>≥5</b></span></div>`
+const images={
+  "blue-green":"waterfront",walkway:"waterfront",floodscape:"waterfront",arc:"entity-project-waste-to-energy",
+  "district-heat":"energy","water-monitor":"entity-role-energy-water-engineer",bike:"campus","harbor-bus":"port",
+  "slow-street":"waterfront","climate-budget":"governance",dashboard:"entity-role-energy-water-engineer",hearing:"governance",
+  "shore-power":"entity-event-port-power-peak",grid:"energy","green-logistics":"port","co2-chain":"entity-event-port-power-peak",
+  "campus-energy":"campus","campus-network":"campus"
+};
+function projectInfo(p,full=false){
+  const m=E.modifiers(game,p), notes=[];
+  if(m.penalty) notes.push(`<span class="bad">${t("缺少","Missing ")}${nameOf(p.prerequisite)} · ${deltas(p.penalty)}</span>`);
+  if(m.synergy || p.synergy) notes.push((m.synergy?"✓ ":"") + (card(p).synergyText||t("绿色物流联动，排放再减 1","Green freight cuts emissions by 1 more")));
+  if(p.id==="climate-budget") notes.push(t("次年起每年预算 +1","From next year: +1 annual budget"));
+  if(m.engineer) notes.push(t("工程师加成 · 韧性 +1","Engineer · resilience +1"));
+  if(m.discount) notes.push(`${byRole(m.discount).name} · ${label("budget")} −1`);
+  if(p.cat==="港口") notes.push(t("港口负责人支持后少需 1 人","Port Manager cuts the backer target by 1"));
+  return full?notes.map(n=>`<p>${n}</p>`).join(""):notes[0]||"";
+}
+function supporters(p){return game.contributions[p.id]||[]}
+function canBuild(p){return supporters(p).length>=E.need(game,p) && game.budget>=E.cost(game,p)}
+function marketCard(p){
+  const {id}=p, local=card(p), backers=supporters(p), need=E.need(game,p), cost=E.cost(game,p);
+  const backed=backers.includes(game.activePlayer), full=backers.length>=need;
+  const canBack=!backed&&!full&&game.players[game.activePlayer].actions>0;
+  const upcoming = game.players.filter((pl,i)=>i>=game.activePlayer && pl.actions && !backers.includes(i));
+  const possible = backers.length + upcoming.length + (p.cat==="港口"&&upcoming.some(pl=>pl.id==="port")?1:0)>=need;
+  const ready=canBuild(p);
+  const note=projectInfo(p);
+  return `<article class="project ${ready?"ready":""}">
+    <button class="photo" data-detail="${id}" aria-label="${local.title}"><img alt="" src="${art(images[id])}"><span>${p.code}</span><b>↗</b></button>
+    <div class="inside">
+      <div class="location">${cat(p.city)} · ${cat(p.cat)}<b>${label("budget")} ${cost<p.cost?`<s>${p.cost}</s> `:""}${cost}</b></div>
+      <button class="name" data-detail="${id}">${local.title}</button>
+      <div class="effects">${deltas(diff(E.preview(game,p)),"budget")}</div>
+      <div class="hint">${note||local.text}</div>
+      <div class="backs">${Array.from({length:Math.max(need,backers.length)},(_,i)=>`<span class="${i<backers.length?"filled":""}">${i<backers.length?"P"+(backers[i]+1):"·"}</span>`).join("")}
+      <small>${ready?t("可建设","Ready"):full?t(`缺 ${cost-game.budget} 预算`,`Short ${cost-game.budget}`):!possible?t("本年人手不足","Too few turns"):t(`支持 ${backers.length}/${need}`,`Backers ${backers.length}/${need}`)}</small></div>
+      ${refreshMode?`<button class="secondary replace" data-refresh="${id}">${t("换掉这张牌","Replace this card")}</button>`:`<div class="pair">
+        <button data-support="${id}" ${dim(!canBack)}>${backed?t("已支持","Backed"):t("支持 · 1 行动","Back · 1 AP")}</button>
+        <button data-build="${id}" ${dim(!ready)}>${t("建设","Build")} · ${cost}</button></div>`}
+    </div></article>`;
+}
+function canUndo(){return ["quick","support"].includes(tape.at(-1)?.[0])}
+function turnBoard(){
+  const ap=game.players[game.activePlayer].actions, current=game.players[game.activePlayer], last=game.activePlayer===count-1;
+  const ready=game.market.find(canBuild), who=card(current);
+  const prompt=refreshMode?t("选择换掉的项目，已有支持也会移除。","Choose a project to replace. It will lose its backers."):
+    ready?t(`${nameOf(ready.id)}可以建设，不消耗行动。`,`Build ${nameOf(ready.id)} now for 0 AP.`):
+    !ap?t("行动已用完，可以交接。","No AP left. End your turn."):
+    t("每人每年可支持同一项目一次，凑齐人数后支付预算建设。","Each player can back a project once per year. Build with budget when backing is full.");
+  const quick=(id,key,name)=>`<button class="minor" id="${id}" ${dim(refreshMode||!ap||!game.budget||game[key]>=10)}>
+    ${icon(key,17)}<span>${name}<small>${label(key,true)} ${game[key]>=10?t("已满","max"):"+1"}</small></span>
+    <small>${t("1 行动 · 1 预算","1 AP · 1 budget")}</small></button>`;
+  return `<section class="turn">
+    <div class="turnHead"><h2>${t("项目市场","Projects")}</h2>
+      <div class="tools">
+        <button id="undo" ${dim(!canUndo()||refreshMode)}>${icon("undo",16)}${t("撤回","Undo")}</button>
+        <button id="refreshButton" ${dim(game.marketRefreshed||!game.deck.length||!ap)}>${icon("refresh",16)}${refreshMode?t("取消换牌","Cancel"):game.marketRefreshed?t("本年已换牌","Redraw used"):t("换牌 · 1 行动","Redraw · 1 AP")}</button>
+      </div>
+    </div>
+    <div class="board">
+      <aside class="council">
+        <div class="turnOrder">${game.players.map((r,i)=>`<span class="${i===game.activePlayer?"current":""}">${i<game.activePlayer?"✓ ":""}P${i+1}</span>`).join("")}</div>
+        <div class="who"><div class="token ${current.id}">${icon(current.id,24)}</div><div><small>${player(game.activePlayer)} · ${t("决策中","Your turn")}</small><h3>${who.name}</h3></div></div>
+        <p>${who.note}</p>
+        <div class="aps">${t("剩余行动","Action points")} <b>${ap} / 2</b><i class="${ap?"on":""}"></i><i class="${ap===2?"on":""}"></i></div>
+        <div class="minors">${quick("dialogueAction","support",t("公众沟通","Outreach"))}${quick("maintenanceAction","resilience",t("应急维护","Repairs"))}</div>
+        <button class="primary" id="nextPlayerButton" ${dim(refreshMode)}>${last?t("结束年度行动","End the year"):t(`交给玩家 ${game.activePlayer+2}`,`Pass to player ${game.activePlayer+2}`)} ${icon("arrow")}</button>
+      </aside>
+      <div class="market">${game.market.map(marketCard).join("")||t("所有项目牌均已用完。","No projects left.")}</div>
+    </div>
+    <div class="advice" role="status">${icon("book",16)}<span>${prompt}</span> <button data-open="journal">${t("决策记录","Decision log")} ${icon("arrow",15)}</button></div>
+    <div class="recent">${describe(game.logs[0])}</div>
+  </section>`;
+}
+function describe(l){
+  let msg="";
+  switch(l.type){
+    case "income":msg=t("年度拨款","Annual funding")+(l.bonus?t(" + 气候预算"," + climate budget"):"");break;
+    case "event":{
+      const e=card(events.find(e=>e.id===l.id));
+      msg=e.title+" · "+(l.choice===null?(l.success?e.resultText:e.failureText):e.choice[l.choice].label);break;
+    }
+    case "oil":msg=l.accept?t("接受石油红利","Accepted oil dividend"):t("拒绝石油红利","Declined oil dividend");break;
+    case "support":msg=t("支持","Backed ")+nameOf(l.id);break;
+    case "refresh":msg=t("换牌","Redraw")+" · "+nameOf(l.id)+" → "+nameOf(l.next);break;
+    case "build":msg=t("建成","Built ")+nameOf(l.id)+[l.discount&&byRole(l.discount).name,l.engineer&&t("工程师","Engineer"),l.penalty&&t("缺少配套","Missing prerequisite"),l.synergy&&t("联动","Synergy")].filter(Boolean).map(s=>" · "+s).join("");break;
+    case "dialogue":msg=t("公众沟通","Outreach");break;
+    case "maintenance":msg=t("应急维护","Repairs");break;
+    case "audit":msg=l.penalty?t("高排放扣分","High emissions penalty"):t("年度审计","Annual audit");break;
   }
-];
-
-const state = {
-  playerCount: 3,
-  players: [],
-  activePlayer: 0,
-  round: 1,
-  emissions: 14,
-  budget: 8,
-  support: 5,
-  resilience: 3,
-  paradox: 0,
-  oilAccepted: 0,
-  deck: [],
-  eventDeck: [],
-  market: [],
-  built: [],
-  contributions: {},
-  phase: "setup",
-  logs: [],
-  roleUsed: {},
-  currentEvent: null,
-  lastOutcome: "",
-  marketRefreshed: false,
-  refreshMode: false,
-  lastPassAt: 0
-};
-
-let tutorialIndex = 0;
-let tutorialLaunchesRound = false;
-
-const $ = (id) => document.getElementById(id);
-const clamp = (n,min=0,max=20) => Math.max(min,Math.min(max,n));
-const clampMetric = (key,n) => clamp(n,0,["support","resilience"].includes(key) ? 10 : 20);
-const shuffle = (array) => [...array].sort(() => Math.random() - .5);
-const hasBuilt = (id) => state.built.some(p => p.id === id);
-
-function renderRolePreview() {
-  $("rolePreview").innerHTML = roles.slice(0,state.playerCount).map((r,i) => `
-    <div class="role-preview-item"><b>${r.code}</b><strong>玩家 ${i+1} · ${r.name}</strong><span>${r.note}</span></div>
-  `).join("");
+  return `<b>${Number.isInteger(l.player)?`P${l.player+1} · `:""}${msg}</b> ${Object.keys(l.diff).length?deltas(l.diff):""}`;
 }
 
-function initPlayers() {
-  state.players = roles.slice(0,state.playerCount).map((r,i) => ({...r, name:`玩家 ${i+1}`, actions:2}));
+function comparison(before,after){
+  return `<div class="compare">${keys.map(k=>`<div><span>${label(k)}</span>
+    <b>${before[k]} → ${after[k]}</b>
+    <small class="${k==="budget"?"":met(k,after[k])?"good":"bad"}">${k==="budget"?fmt(after[k]-before[k]):(met(k,after[k])?"✓ ":"")+(lower(k)?"≤ ":"≥ ")+limits[k]}</small>
+  </div>`).join("")}</div>`;
 }
-
-function resetState() {
-  state.activePlayer = 0; state.round = 1; state.emissions = 14; state.budget = 8;
-  state.support = 5; state.resilience = 3; state.paradox = 0; state.oilAccepted = 0; state.built = [];
-  state.contributions = {}; state.logs = []; state.roleUsed = {};
-  state.deck = shuffle(projects); state.eventDeck = shuffle(events);
-  state.market = state.deck.splice(0,3); state.phase = "briefing"; state.currentEvent = null; state.lastOutcome = "";
-  state.marketRefreshed = false; state.refreshMode = false; state.lastPassAt = 0;
-  initPlayers();
+function auditBoard(){
+  const end=E.auditPreview(game), built=game.built.filter(p=>p.builtRound===game.round);
+  const finish=end.support===0||end.resilience===0||game.round===5;
+  return `<div class="review">
+    <section><div class="eyeline">${year(game.round)} · ${card(game.currentEvent).title}</div>
+    <h2>${t("年度审计","Annual audit")}</h2>
+    <p>${t("年初 → 审计后","Start of year → after audit")}</p>
+    ${comparison(game.yearStart,end)}
+    <p class="${end.emissions>=13?"warning":"small"}">${t(`账面排放 ${end.emissions}，${end.emissions>=13?"达到 13，公众支持扣 1。":"未触发高排放扣分。"}`,`Recorded emissions: ${end.emissions}. ${end.emissions>=13?"At 13 or above, public support drops by 1.":"No high emissions penalty."}`)}</p></section>
+    <section class="yearbook"><h3>${t("本年建设","Built this year")} · ${built.length}</h3>
+    ${builtList(built)}
+    <p>${finish?t("审计后将公布本局结局。","The final outcome follows this audit."):t(`明年增加 ${E.has(game,"climate-budget")?4:3} 点预算（上限 20），所有玩家恢复 2 点行动。`,`Next year brings ${E.has(game,"climate-budget")?4:3} budget (max 20). Everyone gets 2 AP.`)}</p>
+    <div class="dual"><button id="backToTurn" class="secondary">${t("返回行动","Back to turn")}</button>
+    <button class="primary" id="auditButton">${finish?t("最终结算","Finish"):year(game.round+1)} ${icon("arrow")}</button></div></section></div>`;
 }
-
-function startGame({teach=true}={}) {
-  resetState();
-  $("setupScreen").classList.add("hidden");
-  $("gameScreen").classList.remove("hidden");
-  $("restartButton").classList.remove("hidden");
-  addLog("城市简报", `${state.playerCount}名委员进入转型委员会。`);
-  renderAll();
-  if (teach) openTutorial(true);
-  else beginRound();
+function builtList(built){
+  return built.map(p=>`<div class="built"><img src="${art(images[p.id])}" alt=""><b>${card(p).title}</b><small>${year(p.builtRound)}</small></div>`).join("")||`<p class="small">${t("暂无建成项目","No completed projects")}</p>`;
 }
-
-function beginRound() {
-  state.players.forEach(p => p.actions = 2);
-  state.activePlayer = 0;
-  state.roleUsed = {};
-  state.contributions = {};
-  state.marketRefreshed = false;
-  state.refreshMode = false;
-  if (state.round > 1) {
-    state.budget = clampMetric("budget",state.budget + 3);
-    const climateBudget = state.built.find(p=>p.id === "climate-budget");
-    if (climateBudget && climateBudget.builtRound < state.round) {
-      state.budget = clampMetric("budget",state.budget + 1);
-      addLog("气候预算", "治理项目带来 1 点年度执行预算。 ");
+function result(){
+  const level=E.level(game), s=E.snapshot(game);
+  const [title,img] = {
+    success:[t("深度转型","Deep transition"),"waterfront"],
+    limited:[t("有限转型","Partial transition"),"port"],
+    failed:[t("转型受阻","Transition stalled"),"entity-paradox-oil-dividend"]
+  }[level];
+  const missing=Object.keys(limits).filter(k=>!met(k,s[k])).map(k=>label(k)+" "+(lower(k)?"↓":"↑")+Math.abs(limits[k]-s[k]));
+  return `<section class="result">
+    <div class="resultTitle" style="--cover:url('${art(img)}')"><div class="eyeline">${t("最终审计","Final audit")} · ${year(game.round)}</div><h1>${title}</h1>
+    <p>${t(`建成 ${game.built.length} 个项目 · 接受 ${game.oilAccepted} 次石油红利`,`${game.built.length} projects built · ${game.oilAccepted} oil dividends`)}</p></div>
+    ${mission()}
+    <div class="review"><section>
+    <h3>${t("城市变化","City report")}</h3>${comparison(game.history[0].start,s)}
+    <p>${t(`有效排放 ${s.effective} ＝ 账面排放 ${s.emissions} ＋ 悖论 ${s.paradox}`,`Effective emissions ${s.effective} = ${s.emissions} recorded + ${s.paradox} paradox`)}</p>
+    <p class="${missing.length?"warning":"good"}">${missing.length?t("距离深度转型还需 ","To reach a deep transition: ")+missing.join(" · "):t("四项目标全部达成。","All four targets met.")}</p>
+    </section><section>
+    <h3>${t("转型历程","The path you took")}</h3>
+    <div class="timeline">${game.history.map(h=>`<div><b>${pad(h.round)}</b><span>${eventName(h.event)} <small>${h.projects.map(nameOf).join(" · ")||t("未建设","No builds")}</small></span><i>${label("effective",true)} ${h.end.effective}</i></div>`).join("")}</div>
+    <div class="dual"><button class="secondary" id="home">${t("返回首页","Home")}</button><button class="primary" id="replay">${icon("refresh")}${t("同局重玩","Replay deck")}</button></div>
+    </section></div></section>`;
+}
+function render(top=false){
+  const phase=game?.phase||"setup";
+  document.body.dataset.phase=phase;
+  $("bar").innerHTML=header();
+  if(!game) $("app").innerHTML=setup();
+  else {
+    const screens={event:eventBoard,oil:oilBoard,actions:turnBoard,audit:auditBoard,result};
+    $("app").innerHTML=`<div class="table">${phase==="result"?"":statusBar()}${screens[phase]()}</div>`;
+  }
+  if(top) {window.scrollTo(0,0); $("app").setAttribute("tabindex","-1"); $("app").focus({preventScroll:true})}
+}
+function show(name){
+  modal=name;
+  let title="", body="";
+  switch(name){
+    case "tutorial":
+      title=t("快速教学","Quick tour")+"　"+(tutorial+1)+" / 5";
+      body=guideHTML(tutorial)+`<div class="dual"><button class="secondary" id="prev" ${dim(!tutorial)}>${t("上一步","Back")}</button><button class="primary" id="next">${tutorial<4?t("下一步","Next"):t("完成","Done")} ${icon("arrow")}</button></div>`;break;
+    case "rules":title=t("完整规则","How to play"); body=rulesHTML();break;
+    case "concept":title=t("实体卡概念","Physical cards");body=conceptsHTML()+`<button class="secondary" id="printConcept">${t("打印概念页","Print cards")}</button>`;break;
+    case "menu":
+      title=t("菜单","Menu");
+      body=`<div class="menuList">${[["tutorial",t("快速教学","Tutorial")],["rules",t("完整规则","Rules")],["concept",t("实体卡概念","Physical cards")],["share",t("分享与离线","Share & offline")],
+      ...(game?[["journal",t("决策记录","Decision log")],["city",t("建设档案","City archive")],["restart",t("重新开始","Restart")],["home",t("返回首页","Home")]]:[])].map(([id,label])=>`<button data-open="${id}">${label} ${icon("arrow")}</button>`).join("")}</div>`;break;
+    case "scenario":
+      title=t("选择剧本","Choose a scenario");
+      body=`<div class="scenarios">${Object.entries(scenarios()).map(([id,[label,copy,img]])=>`<button data-mode="${id}" aria-pressed="${mode===id}"><img src="${art(img)}" alt=""><span><b>${label} ${mode===id?"✓":""}</b><small>${copy}</small></span></button>`).join("")}</div><p class="small">${t("两个挑战剧本的牌序固定，额外任务不改变原有结局判定。","Both challenges use fixed decks. Bonus objectives leave the original endings intact.")}</p>`;break;
+    case "journal":
+      title=t("决策记录","Decision log");
+      body=`<div class="journal">${game.logs.map(l=>`<div><small>${pad(l.round)}</small><div>${describe(l)}</div></div>`).join("")||t("尚无决策。","No decisions yet.")}</div>`;break;
+    case "goals":
+      title=t("深度转型目标","Deep transition targets");
+      body=guideTargets()+`<p>${t(`有效排放 ${game.emissions+game.paradox} ＝ 账面排放 ${game.emissions} ＋ 悖论 ${game.paradox}。`,`Effective emissions ${game.emissions+game.paradox} = ${game.emissions} recorded + ${game.paradox} paradox.`)}</p>
+      <p>${t("每年审计时，账面排放达到 13 将扣 1 点公众支持。审计后支持或韧性为零，游戏提前结束。","At audit, recorded emissions of 13 or more cost 1 public support. Zero support or resilience after audit ends the game.")}</p>${mission()}`;break;
+    case "city":
+      title=t("建设档案","City archive");
+      body=builtList(game.built)+`<h3>${t("本年能力","This year’s abilities")}</h3>${game.players.map(r=>`<p><b>${card(r).name} · ${r.id==="port"?t("持续生效","Ongoing"):game.roleUsed[r.id]?t("已使用","Used"):t("可用","Available")}</b><br>${card(r).note}</p>`).join("")}`;break;
+    case "market":
+      title=t("本年项目","Available projects");
+      body=game.market.map(p=>`<div class="mini"><b>${card(p).title} · ${label("budget")} ${E.cost(game,p)}</b><div>${deltas(diff(E.preview(game,p)),"budget")}</div><small>${projectInfo(p)}</small></div>`).join("")||t("牌堆已空","No projects left");break;
+    case "detail":{
+      const p=project(selected);
+      title=card(p).title;
+      body=`<img class="panorama" src="${art(images[p.id])}" alt=""><p class="small">${p.code} · ${card(p).tags.join(" · ")}</p><p>${card(p).text}</p>
+      <h3>${t("现在建设的效果","If built now")} · ${label("budget")} ${E.cost(game,p)}</h3>${comparison(E.snapshot(game),E.preview(game,p))}
+      <p>${t("所需支持","Backers required")} ${E.need(game,p)} · ${t("建设不消耗行动","Build for 0 AP")}</p>${projectInfo(p,true)}`;break;
+    }
+    case "share":{
+      const url=location.protocol.startsWith("http")&&!window.embeddedArt?new URL("./",location.href).href:baseUrl;
+      title=t("分享与离线","Share & offline");
+      body=`<div class="share"><img alt="QR" src="${LengHaiQR.createSvgDataUrl(url)}"><div>
+      <p>${t("扫码打开游戏。每局由 3–4 人轮流操作同一台设备。","Scan to open the game. Pass one device between 3–4 players.")}</p>
+      <code id="siteURL"></code><button class="secondary" id="copy">${t("复制网址","Copy URL")}</button>
+      ${window.embeddedArt?"":`<a class="primary" href="./assets/leng-hai-offline.html" download>${t("下载离线版","Download offline game")}</a>`}</div></div>`;
+      break;
+    }
+    case "ask":{
+      const [question,detail,yes]=pending.copy();
+      title=question;body=`<p>${detail}</p><div class="dual"><button class="secondary" id="cancel">${t("取消","Cancel")}</button><button class="primary" id="confirm">${yes}</button></div>`;break;
     }
   }
-  state.currentEvent = state.eventDeck.shift() || shuffle(events)[0];
-  state.lastOutcome = "";
-  state.phase = "event";
-  renderAll();
-  processEvent(state.currentEvent);
+  panel.dataset.type=name;
+  panel.innerHTML=`<div class="modalTop"><h2 id="dialogTitle">${title}</h2>${langSelect("panelLang")}<button id="close" aria-label="${t("关闭","Close")}">${icon("close",21)}</button></div><div class="modalBody">${body}</div>`;
+  if(name==="share") $("siteURL").textContent=location.protocol.startsWith("http")&&!window.embeddedArt?new URL("./",location.href).href:baseUrl;
+  if(!panel.open) panel.showModal();
+  panel.scrollTop=0;
+  $("close").focus({preventScroll:true});
 }
 
-function applyEffect(effect={}) {
-  for (const [key,value] of Object.entries(effect)) {
-    if (["emissions","budget","support","resilience"].includes(key)) state[key] = clampMetric(key,state[key] + value);
-  }
-  renderAll();
+function ask(copy,run){
+  pending={copy,run};
+  show("ask");
 }
-
-function processEvent(event) {
-  if (event.choice) {
-    $("eventDialogContent").innerHTML = `
-      <div class="event-modal"><p class="section-index">YEAR ${String(state.round).padStart(2,"0")} / 城市事件</p><h2>${event.title}</h2><p>${event.text}</p>
-      <div class="choice-grid">${event.choice.map((c,i)=>`<button type="button" data-event-choice="${i}">${c.label}<small>${c.detail}</small></button>`).join("")}</div></div>`;
-    $("eventDialog").showModal();
-    document.querySelectorAll("[data-event-choice]").forEach(btn => btn.addEventListener("click", () => {
-      if (state.phase !== "event") return;
-      state.phase = "resolving";
-      const choice = event.choice[Number(btn.dataset.eventChoice)];
-      applyEffect(choice.effect); addLog(event.title, `${choice.label}：${choice.detail}`);
-      state.lastOutcome = `事件结果：${choice.detail}`;
-      $("eventDialog").close(); openOilDecision();
-    }));
-  } else if (event.conditional) {
-    const success = hasBuilt(event.conditional.project);
-    const effect = success ? event.conditional.success : event.conditional.failure;
-    applyEffect(effect);
-    const outcome = success ? event.resultText : (event.failureText || "缺少配套项目，城市承受了额外压力。");
-    addLog(event.title, outcome);
-    state.lastOutcome = `事件结果：${outcome}`;
-    window.setTimeout(openOilDecision, 450);
-  } else {
-    openOilDecision();
-  }
+function confirmRestart(run){
+  ask(()=>[t("重新开局？","Start over?"),t("新游戏会替换设备上当前保存的进度。","This game will replace the current save on this device."),t("重新开始","Start over")],run);
 }
-
-function openOilDecision() {
-  state.phase = "oil";
-  $("oilDecision").classList.remove("hidden");
-  renderAll();
+function undo(){
+  tape.pop();
+  game=restore({...saved,tape});
+  refreshMode=false; saveGame(); render();
 }
-
-function resolveOil(accept) {
-  if (state.phase !== "oil") return;
-  if (accept) {
-    const reward = Math.max(1,3-state.oilAccepted);
-    state.budget = clampMetric("budget",state.budget + reward); state.paradox += 1; state.oilAccepted += 1;
-    addLog("石油红利", `团队第${state.oilAccepted}次接受红利：预算＋${reward}，悖论标记＋1。`);
-  } else addLog("石油红利", "团队拒绝本年度红利。 ");
-  state.phase = "actions";
-  $("oilDecision").classList.add("hidden");
-  renderAll();
+function pass(){
+  const last=game.activePlayer===count-1, left=game.players[game.activePlayer].actions;
+  const lost=last&&game.market.some(canBuild);
+  if(left||lost) ask(()=>[
+    last?t("结束本年行动？","End this year?"):t("交给下一位？","Pass the device?"),
+    (lost?t("还有可以建设的项目，审计后本年支持将清空。","A project is ready. All backing expires at audit. "):"")+
+    (left?t(`剩下的 ${left} 点行动将作废。`,`You will forfeit ${left} AP.`):""),
+    t("确认结束","End turn")
+  ],()=>act("pass"));
+  else act("pass");
 }
-
-function contributionCount(id) { return new Set(state.contributions[id] || []).size; }
-function hasRole(id) { return state.players.some(player => player.id === id); }
-function requiredActions(project) {
-  const supporters = state.contributions[project.id] || [];
-  const portIndex = state.players.findIndex(p => p.id === "port");
-  const base = project.actions + (state.playerCount === 4 ? 1 : 0);
-  return project.cat === "港口" && supporters.includes(portIndex) ? Math.max(1,base-1) : base;
+function openPage(key){
+  if(key==="home"){ panel.close();returnHome();return }
+  if(key==="restart"){confirmRestart(()=>start());return}
+  if(key==="tutorial") tutorial=0;
+  show(key);
 }
-
-function roleDiscount(project) {
-  if (hasRole("planner") && !state.roleUsed.planner && ["公共空间","交通"].includes(project.cat)) {
-    return { amount:1, role:"planner" };
-  }
-  if (hasRole("budget") && !state.roleUsed.budget) return { amount:1, role:"budget" };
-  return { amount:0, role:null };
-}
-
-function effectiveCost(project) {
-  return Math.max(0,project.cost - roleDiscount(project).amount);
-}
-
-function supportProject(id) {
-  if (state.phase !== "actions") return;
-  const player = state.players[state.activePlayer];
-  const project = state.market.find(p=>p.id===id);
-  if (!project || player.actions < 1 || contributionCount(id) >= requiredActions(project)) return;
-  state.contributions[id] ||= [];
-  if (state.contributions[id].includes(state.activePlayer)) return;
-  state.contributions[id].push(state.activePlayer);
-  player.actions -= 1;
-  addLog(player.name, `为“${project.title}”投入1点行动支持。`);
-  renderAll();
-}
-
-function buildProject(id) {
-  if (state.phase !== "actions" || state.refreshMode) return;
-  const project = state.market.find(p=>p.id===id);
-  if (!project) return;
-  const need = requiredActions(project);
-  const count = contributionCount(id);
-  const discount = roleDiscount(project);
-  const cost = Math.max(0,project.cost - discount.amount);
-  if (count < need || state.budget < cost) return;
-
-  if (discount.role) state.roleUsed[discount.role] = true;
-
-  state.budget = clampMetric("budget",state.budget - cost);
-  applyEffect(project.effect);
-  let extra = "";
-  if (project.prerequisite && !hasBuilt(project.prerequisite)) {
-    applyEffect(project.penalty); extra = "；因缺少配套，承担额外代价";
-  }
-  if (project.synergy && hasBuilt(project.synergy)) {
-    if (project.id === "arc") state.emissions = clampMetric("emissions",state.emissions - 1);
-    if (project.id === "district-heat") state.resilience = clampMetric("resilience",state.resilience + 1);
-    if (project.id === "floodscape") state.support = clampMetric("support",state.support + 1);
-    extra += "；触发系统联动";
-  }
-  if (project.id === "co2-chain" && hasBuilt("green-logistics")) {
-    state.emissions = clampMetric("emissions",state.emissions - 1);
-    extra += "；绿色物流联动使减排再−1";
-  }
-  if (hasRole("engineer") && ["能源","基础设施"].includes(project.cat) && !state.roleUsed.engineer) {
-    state.resilience = clampMetric("resilience",state.resilience + 1); state.roleUsed.engineer = true; extra += "；工程师能力使韧性＋1";
-  }
-  state.built.push({...project,builtRound:state.round});
-  delete state.contributions[id];
-  state.market = state.market.filter(p=>p.id!==id);
-  if (state.deck.length) state.market.push(state.deck.shift());
-  addLog("项目落地", `${project.title}，支付${cost}点预算${extra}。`);
-  renderAll();
-}
-
-function quickAction(type) {
-  if (state.phase !== "actions") return;
-  const p = state.players[state.activePlayer];
-  if (p.actions < 1 || state.budget < 1) return;
-  p.actions -= 1; state.budget -= 1;
-  if (type === "dialogue") { state.support = clampMetric("support",state.support+1); addLog(p.name,"开展公众沟通：支持＋1，预算−1。"); }
-  else { state.resilience = clampMetric("resilience",state.resilience+1); addLog(p.name,"开展紧急维护：韧性＋1，预算−1。"); }
-  renderAll();
-}
-
-function toggleRefreshMode() {
-  const p = state.players[state.activePlayer];
-  if (state.phase !== "actions" || state.marketRefreshed || !p || p.actions < 1 || state.deck.length < 1) return;
-  state.refreshMode = !state.refreshMode;
-  renderAll();
-}
-
-function refreshProject(id) {
-  const p = state.players[state.activePlayer];
-  const index = state.market.findIndex(card=>card.id===id);
-  if (state.phase !== "actions" || state.marketRefreshed || !state.refreshMode || !p || p.actions < 1 || index < 0 || state.deck.length < 1) return;
-  const removed = state.market[index];
-  p.actions -= 1;
-  delete state.contributions[id];
-  state.market[index] = state.deck.shift();
-  state.marketRefreshed = true;
-  state.refreshMode = false;
-  addLog(p.name, `花费1点行动，将“${removed.title}”移出市场。`);
-  renderAll();
-}
-
-function nextPlayer() {
-  if (state.phase !== "actions") return;
-  const now = Date.now();
-  if (now - state.lastPassAt < 350) return;
-  state.lastPassAt = now;
-  state.refreshMode = false;
-  if (state.activePlayer < state.players.length - 1) {
-    state.activePlayer += 1;
-  } else {
-    state.phase = "audit";
-    addLog("年度待审计", "所有委员已完成本年度行动。未落地项目的支持将在审计后清空。 ");
-  }
-  renderAll();
-}
-
-function auditRound() {
-  if (state.phase !== "audit") return;
-  if (state.emissions >= 13) { state.support = clampMetric("support",state.support-1); addLog("年度审计","高排放压力持续，公众支持−1。 "); }
-  state.contributions = {};
-  if (state.support <= 0 || state.resilience <= 0 || state.round >= 5) return finishGame();
-  state.round += 1;
-  beginRound();
-}
-
-function finishGame() {
-  state.phase = "result";
-  const effective = state.emissions + state.paradox;
-  let level, title, copy;
-  if (effective <= 6 && state.support >= 4 && state.resilience >= 5 && state.paradox <= 2) {
-    level="success"; title="深度转型"; copy="你们没有把绿色未来押在单一地标上，而是让预算、基础设施与公众参与形成了真正的系统。";
-  } else if (effective <= 7 && state.support > 0 && state.resilience > 0) {
-    level="limited"; title="有限转型"; copy="城市接近了减排目标，但部分成本被转移到城市之外，或系统与公众尚未完全跟上。转型仍需继续。";
-  } else {
-    level="failed"; title="转型受阻"; copy="目标、预算与运行现实未能形成闭环。失败并不意味着没有行动，而是提醒城市：零散项目无法替代系统转型。";
-  }
-  const unmet = [];
-  if (effective > 6) unmet.push(`有效排放还高 ${effective-6}`);
-  if (state.support < 4) unmet.push(`公众支持还差 ${4-state.support}`);
-  if (state.resilience < 5) unmet.push(`系统韧性还差 ${5-state.resilience}`);
-  if (state.paradox > 2) unmet.push(`悖论超过上限 ${state.paradox-2}`);
-  $("resultContent").innerHTML = `
-    <div class="result-wrap ${level}"><div class="result-band"></div><p class="result-kicker">FINAL AUDIT / 最终审计</p><h2>${title}</h2><p class="result-copy">${copy}</p>
-    <div class="result-metrics"><div><span>有效排放</span><b>${effective}</b></div><div><span>公众支持</span><b>${state.support}</b></div><div><span>系统韧性</span><b>${state.resilience}</b></div><div><span>悖论标记</span><b>${state.paradox}</b></div></div>
-    <div class="decision-summary"><b>本局关键决策</b><span>石油分红 ${state.oilAccepted} 次</span><span>落地项目 ${state.built.length} 个</span><span>有效排放 ${state.emissions}＋${state.paradox}＝${effective}</span><span>${unmet.length ? `未达成：${unmet.join("；")}` : "全部深度转型条件均已达成"}</span></div>
-    <p class="result-copy"><b>留给下一组的问题：</b>如果绿色转型依赖化石能源收入，它是否仍然是真正的绿色转型？</p>
-    <div class="result-actions"><button class="primary-button" id="resultRestart" type="button"><span>再进行一局</span><b>↻</b></button><button class="secondary-button" id="resultConcept" type="button">查看实体卡概念</button></div></div>`;
-  $("resultDialog").showModal();
-  $("resultRestart").addEventListener("click",()=>{ $("resultDialog").close(); startGame({teach:false}); });
-  $("resultConcept").addEventListener("click",()=>{ $("resultDialog").close(); $("conceptDialog").showModal(); });
-}
-
-function metricHTML(name,key,max=20,override=null) {
-  const value = override ?? state[key];
-  return `<div class="metric ${key}"><div class="metric-name"><span>${name}</span><b>${value}</b></div><div class="metric-track"><div class="metric-fill" style="width:${clamp(value/max*100,0,100)}%"></div></div></div>`;
-}
-
-function renderMetrics() {
-  const effective = state.emissions + state.paradox;
-  $("metrics").innerHTML = metricHTML("账面排放","emissions")+metricHTML("有效排放","effective",20,effective)+metricHTML("公共预算","budget")+metricHTML("公众支持","support",10)+metricHTML("系统韧性","resilience",10);
-  $("paradoxTokens").innerHTML = Array.from({length:state.paradox},()=>'<i class="token"></i>').join("") || '<small>尚未使用</small>';
-}
-
-function renderEvent() {
-  const e = state.currentEvent;
-  $("eventCard").innerHTML = e ? `<span class="event-meta">YEAR ${String(state.round).padStart(2,"0")} · CITY EVENT</span><h3>${e.title}</h3><p>${e.text}</p><span class="event-effect">${e.effectText}</span>` : "";
-}
-
-function renderMarket() {
-  $("market").innerHTML = state.market.map(p => {
-    const count = contributionCount(p.id); const need = requiredActions(p); const cost = effectiveCost(p);
-    const ready = state.phase === "actions" && !state.refreshMode && count >= need && state.budget >= cost;
-    const alreadySupported = (state.contributions[p.id] || []).includes(state.activePlayer);
-    const canSupport = state.phase === "actions" && state.players[state.activePlayer]?.actions > 0 && count < need && !alreadySupported && !state.refreshMode;
-    const prereq = p.prerequisite ? (hasBuilt(p.prerequisite) ? "配套已就绪" : "缺少配套将受罚") : (p.synergyText || "可独立落地");
-    const imageMap = {public:"waterfront.webp",campus:"campus.webp",energy:"energy.webp",port:"port.webp",governance:"governance.webp"};
-    const altMap = {public:"北欧滨水公园与韧性景观",campus:"校园低碳能源监测场景",energy:"哥本哈根冬季区域能源设施",port:"奥斯陆港电动渡轮岸电设施",governance:"奥斯陆气候治理协作会议"};
-    let supportReason = "";
-    if (state.phase !== "actions") supportReason = "当前还未进入玩家行动阶段";
-    else if (state.refreshMode) supportReason = "请先选择要替换的市场卡";
-    else if (alreadySupported) supportReason = "本项目本年度你已支持过";
-    else if (count >= need) supportReason = "所需支持已经满足";
-    else if ((state.players[state.activePlayer]?.actions || 0) < 1) supportReason = "当前玩家没有剩余行动";
-    const stateText = ready ? `支持已满，可以支付 ${cost} 预算落地（不耗行动）` : alreadySupported ? "本项目本年度你已支持过，请换一个项目" : count < need ? `已有 ${count} 名不同玩家支持，还差 ${need-count} 名` : `支持已满，还缺 ${Math.max(0,cost-state.budget)} 点预算`;
-    return `<article class="project-card">
-      <div class="project-photo tone-${p.tone}" data-code="${p.code}"><img src="./assets/${imageMap[p.tone] || imageMap.public}" alt="${altMap[p.tone] || altMap.public}" loading="lazy">${state.refreshMode ? `<button class="refresh-card" type="button" data-refresh="${p.id}">替换这张卡</button>` : ""}</div>
-      <div class="project-content"><div class="project-tags"><span>${p.city}</span>${p.tags.map(t=>`<span>${t}</span>`).join("")}</div><h3>${p.title}</h3><p>${p.text}</p>
-      <div class="project-numbers"><div><span>预算</span><b>${cost}${cost<p.cost?"↓":""}</b></div><div><span>所需支持</span><b>${need}</b></div></div>
-      <p class="support-line">${prereq}</p><div class="support-track">${Array.from({length:need},(_,i)=>`<i class="support-dot ${i<count?"filled":""}"></i>`).join("")}</div><p class="project-state ${ready?"ready":""}">${stateText}</p></div>
-      <div class="project-actions"><button type="button" data-support="${p.id}" title="${canSupport?"花费当前玩家1点行动":supportReason}" ${canSupport?"":"disabled"}>投入 1 行动</button><button class="build-button" type="button" data-build="${p.id}" title="${ready?`支付${cost}预算并立即结算效果，不消耗行动`:stateText}" ${ready?"":"disabled"}>支付并落地</button></div>
-    </article>`;
-  }).join("");
-  document.querySelectorAll("[data-support]").forEach(b=>b.addEventListener("click",()=>supportProject(b.dataset.support)));
-  document.querySelectorAll("[data-build]").forEach(b=>b.addEventListener("click",()=>buildProject(b.dataset.build)));
-  document.querySelectorAll("[data-refresh]").forEach(b=>b.addEventListener("click",()=>refreshProject(b.dataset.refresh)));
-}
-
-function renderPlayers() {
-  const p = state.phase === "audit" || state.phase === "result" ? null : state.players[state.activePlayer];
-  $("activePlayerName").textContent = p ? p.name : "年度审计";
-  $("activePlayerRole").textContent = p ? (roles.find(r=>r.id===p.id)?.name || "") : "等待结算";
-  $("actionPips").innerHTML = p ? Array.from({length:2},(_,i)=>`<i class="action-pip ${i<p.actions?"":"used"}"></i>`).join("") : "";
-  const enabled = state.phase === "actions" && p?.actions > 0 && state.budget > 0 && !state.refreshMode;
-  $("dialogueAction").disabled = !enabled; $("maintenanceAction").disabled = !enabled;
-  $("dialogueAction").title = enabled ? "花费1行动和1预算，公众支持＋1" : "需要处于行动阶段，且有剩余行动与预算";
-  $("maintenanceAction").title = enabled ? "花费1行动和1预算，系统韧性＋1" : "需要处于行动阶段，且有剩余行动与预算";
-  $("nextPlayerButton").disabled = state.phase !== "actions" || state.refreshMode;
-  $("nextPlayerButton").textContent = state.activePlayer === state.players.length-1 ? "结束年度行动" : "交给下一位";
-  const refreshEnabled = state.phase === "actions" && !state.marketRefreshed && p?.actions > 0 && state.deck.length > 0;
-  $("refreshButton").disabled = !refreshEnabled && !state.refreshMode;
-  $("refreshButton").textContent = state.refreshMode ? "取消刷新" : state.marketRefreshed ? "本年已刷新" : "刷新 1 张 · 1行动";
-  $("refreshButton").title = state.marketRefreshed ? "每年只能刷新一次" : refreshEnabled ? "进入选择模式，再点击要替换的项目卡" : "需要行动阶段与至少1点行动";
-}
-
-function renderBuilt() {
-  $("builtCount").textContent = state.built.length;
-  $("builtProjects").innerHTML = state.built.length ? state.built.map(p=>`<span class="built-chip">${p.title}</span>`).join("") : '<p class="empty-copy">城市仍在等待第一个改变。</p>';
-}
-
-function addLog(title,text) {
-  state.logs.unshift({round:state.round,title,text});
-  renderLog();
-}
-
-function renderLog() {
-  $("logCount").textContent = state.logs.length;
-  $("gameLog").innerHTML = state.logs.map(l=>`<div class="log-item"><b>Y${l.round} · ${l.title}</b>　${l.text}</div>`).join("");
-}
-
-function renderAll() {
-  $("roundLabel").textContent = `${String(state.round).padStart(2,"0")} / 05`;
-  const phaseNames = {briefing:"新手简报",event:"事件阶段",oil:"资金选择",actions:"轮流行动",audit:"年度审计",result:"结局"};
-  $("phaseBadge").textContent = phaseNames[state.phase] || "城市简报";
-  $("auditButton").disabled = state.phase !== "audit";
-  $("auditButton").title = state.phase === "audit" ? "结算本年度并进入下一年" : "所有玩家结束行动后才可审计";
-  const reward = Math.max(1,3-state.oilAccepted);
-  $("acceptOil").textContent = `接受：＋${reward}预算 / ＋1悖论`;
-  $("oilPreview").textContent = `这是本局第 ${state.oilAccepted+1} 次机会：接受可得 ${reward} 点预算，同时增加 1 枚悖论标记。`;
-  renderMetrics(); renderEvent(); renderMarket(); renderPlayers(); renderBuilt(); renderLog(); renderGuide();
-}
-
-function renderGuide() {
-  const readyProject = state.market.find(card => contributionCount(card.id) >= requiredActions(card) && state.budget >= effectiveCost(card));
-  const steps = ["1 事件","2 资金","3 行动","4 落地","5 审计"];
-  let current = -1;
-  if (state.phase === "event") current = 0;
-  if (state.phase === "oil") current = 1;
-  if (state.phase === "actions") current = readyProject ? 3 : 2;
-  if (state.phase === "audit") current = 4;
-  if (state.phase === "result") current = 5;
-  $("phaseRail").innerHTML = steps.map((label,i)=>`<span class="${i===current?"active":""} ${i<current?"done":""}">${label}</span>`).join("");
-
-  let kicker="现在该做什么", title="阅读城市局面", copy="跟随高亮步骤完成本年度流程。";
-  if (state.phase === "briefing") {
-    title="先完成 5 步新手教学"; copy="教学按真实回合顺序展开，结束后会直接弹出第一个年度事件。";
-  } else if (state.phase === "event") {
-    title="第 1 步：处理年度事件"; copy="阅读弹窗，与同伴讨论后选择一种回应；结果只会结算一次。";
-  } else if (state.phase === "oil") {
-    title="第 2 步：决定是否接受石油分红"; copy=`${state.lastOutcome ? state.lastOutcome+"　" : ""}本次接受可得 ${Math.max(1,3-state.oilAccepted)} 预算，并增加 1 悖论。`;
-  } else if (state.phase === "actions") {
-    const p = state.players[state.activePlayer];
-    kicker=`现在该做什么 · ${p?.name || "当前玩家"}还剩 ${p?.actions ?? 0} 行动`;
-    if (state.refreshMode) { title="选择 1 张市场卡替换"; copy="点击卡片图片上的“替换这张卡”；此操作每年一次，消耗当前玩家 1 行动。"; }
-    else if (readyProject) { title=`第 4 步：“${readyProject.title}”可以落地`; copy="点击“支付并落地”。只支付预算，不消耗行动；落地后仍可继续使用剩余行动。"; }
-    else if ((p?.actions ?? 0) > 0) { title="第 3 步：使用 2 个行动"; copy="支持项目、公众沟通或应急维护。同一项目本年度只能由你支持一次，需要不同玩家合作。"; }
-    else { title="第 5 步：把设备交给下一位"; copy="当前玩家行动已用完。点击右侧按钮；最后一位结束后会进入年度审计。"; }
-  } else if (state.phase === "audit") {
-    title="第 5 步：完成年度审计"; copy="点击项目市场右上方“年度审计”，结算本年并进入下一年；未落地支持会清空。";
-  }
-  $("guideKicker").textContent = kicker;
-  $("guideTitle").textContent = title;
-  $("guideText").textContent = copy;
-  const effective = state.emissions + state.paradox;
-  $("winCheckText").textContent = `有效排放 ${effective}/6 · 支持 ${state.support}/4 · 韧性 ${state.resilience}/5 · 悖论 ${state.paradox}/2`;
-  $("paradoxWarning").classList.toggle("hidden",state.paradox <= 2);
-
-  const firstYear = state.round === 1;
-  $("oilDecision").classList.toggle("coach-focus",firstYear && state.phase === "oil");
-  $("market").classList.toggle("coach-focus",firstYear && state.phase === "actions");
-  $("actionBar").classList.toggle("coach-focus",firstYear && state.phase === "actions");
-  $("auditButton").classList.toggle("coach-focus",firstYear && state.phase === "audit");
-}
-
-function renderTutorial() {
-  const slide = tutorialSlides[tutorialIndex];
-  $("tutorialProgress").textContent = `${tutorialIndex+1} / ${tutorialSlides.length}`;
-  $("tutorialContent").innerHTML = `<p class="tutorial-kicker">${slide.kicker}</p><h2>${slide.title}</h2><p class="tutorial-copy">${slide.text}</p>${slide.visual}`;
-  $("tutorialBack").disabled = tutorialIndex === 0;
-  $("tutorialNext").querySelector("span").textContent = tutorialIndex === tutorialSlides.length-1 ? (tutorialLaunchesRound ? "开始处理事件" : "完成") : "下一步";
-}
-
-function openTutorial(launchRound=false) {
-  tutorialIndex = 0;
-  tutorialLaunchesRound = launchRound;
-  renderTutorial();
-  if (!$("tutorialDialog").open) $("tutorialDialog").showModal();
-}
-
-function closeTutorial() {
-  $("tutorialDialog").close();
-}
-
-document.querySelectorAll(".count-option").forEach(btn => btn.addEventListener("click", () => {
-  document.querySelectorAll(".count-option").forEach(b=>b.classList.remove("active"));
-  btn.classList.add("active"); state.playerCount = Number(btn.dataset.count); renderRolePreview();
-}));
-$("startButton").addEventListener("click",()=>startGame({teach:true}));
-$("tutorialButton").addEventListener("click",()=>openTutorial(false));
-$("tutorialBack").addEventListener("click",()=>{ if (tutorialIndex>0) { tutorialIndex-=1; renderTutorial(); } });
-$("tutorialNext").addEventListener("click",()=>{ if (tutorialIndex<tutorialSlides.length-1) { tutorialIndex+=1; renderTutorial(); } else closeTutorial(); });
-$("tutorialDialog").addEventListener("close",()=>{ if (tutorialLaunchesRound && state.phase === "briefing") { tutorialLaunchesRound=false; beginRound(); } });
-$("acceptOil").addEventListener("click",()=>resolveOil(true));
-$("declineOil").addEventListener("click",()=>resolveOil(false));
-$("nextPlayerButton").addEventListener("click",nextPlayer);
-$("auditButton").addEventListener("click",auditRound);
-$("refreshButton").addEventListener("click",toggleRefreshMode);
-$("dialogueAction").addEventListener("click",()=>quickAction("dialogue"));
-$("maintenanceAction").addEventListener("click",()=>quickAction("maintenance"));
-$("rulesButton").addEventListener("click",()=>$("rulesDialog").showModal());
-$("conceptButton").addEventListener("click",()=>$("conceptDialog").showModal());
-function currentShareUrl() {
-  if (!["http:","https:"].includes(location.protocol)) return "";
-  return new URL("./",location.href).href;
-}
-
-function updateSharePanel() {
-  const url=currentShareUrl();
-  const qrImage=$("shareQrImage");
-  if (!url) {
-    $("shareUrlText").textContent="本地文件模式（部署后自动显示网址）";
-    $("shareStatus").textContent="游戏可直接游玩；二维码和网址复制功能会在静态服务器部署后启用。";
-    qrImage.src="./assets/app-icon.svg";
-    qrImage.alt="冷海筑新北境转型应用图标";
-    return;
-  }
-  $("shareUrlText").textContent=url;
-  $("shareStatus").textContent="二维码已按当前部署地址生成，可扫码打开。";
-  if (window.LengHaiQR?.createSvgDataUrl) {
-    qrImage.src=window.LengHaiQR.createSvgDataUrl(url);
-    qrImage.alt=`冷海筑新北境转型网站二维码，指向 ${url}`;
+async function copyUrl(){
+  try{
+    await navigator.clipboard.writeText($("siteURL").textContent);
+    if($("copy"))$("copy").textContent=t("已复制","Copied");
+  }catch{
+    const range=document.createRange(); range.selectNodeContents($("siteURL"));
+    const sel=getSelection();sel.removeAllRanges();sel.addRange(range);
+    $("copy").textContent=t("请复制选中的链接","Copy selected link");
   }
 }
-
-$("shareButton").addEventListener("click",()=>{ updateSharePanel(); $("shareDialog").showModal(); });
-$("copySiteLink").addEventListener("click",async()=>{
-  const url=currentShareUrl();
-  if (!url) {
-    $("shareStatus").textContent="当前为本地文件；部署到静态服务器后即可复制网址并生成二维码。";
-    return;
+const controls={
+  brand:()=>game?returnHome():null,
+  startButton:()=>{
+    const old=restore(saved);
+    if(old&&old.phase!=="result") confirmRestart(()=>start());else start();
+  },
+  resume:()=>{
+    game=restore(saved); count=game.playerCount; mode=saved.mode;tape=[...saved.tape];render(true);
+  },
+  nextPlayerButton:pass, auditButton:()=>act("audit"),
+  dialogueAction:()=>act("quick","dialogue"), maintenanceAction:()=>act("quick","maintenance"),
+  acceptOil:()=>act("resolveOil",true),declineOil:()=>act("resolveOil",false),
+  undo:()=>{if(canUndo()) undo()},backToTurn:undo,
+  refreshButton:()=>{refreshMode=!refreshMode;render()},
+  replay:()=>start(game.seed),home:returnHome,
+  close:()=>panel.close(),cancel:()=>panel.close(),
+  confirm:()=>{panel.close(); pending.run()},
+  next:()=>{if(tutorial<4){tutorial++;show("tutorial");$("next").focus({preventScroll:true})}else panel.close()},
+  prev:()=>{if(tutorial>0){tutorial--;show("tutorial");$("prev").focus({preventScroll:true})}},
+  printConcept:()=>window.print(),copy:copyUrl
+};
+const navMap={tutorialButton:"tutorial",learn:"tutorial",rulesButton:"rules",conceptButton:"concept",shareButton:"share",journal:"journal",scenario:"scenario",menu:"menu"};
+document.addEventListener("click",e=>{
+  const b=e.target.closest("button");
+  if(!b || b.disabled || (e.detail>1 && (b.id==="nextPlayerButton" || b.dataset.eventChoice!==undefined || b.hasAttribute("data-build")))) return;
+  const d=b.dataset;
+  if(d.count){count=Number(d.count);render();document.querySelector(`[data-count="${count}"]`).focus({preventScroll:true});return}
+  if(d.mode){mode=d.mode;panel.close();render();$("scenario").focus({preventScroll:true});return}
+  if(d.open||navMap[b.id]) return openPage(d.open||navMap[b.id]);
+  if(d.detail){selected=d.detail;return show("detail")}
+  if(d.eventChoice!==undefined)return act("resolveEvent",Number(d.eventChoice));
+  if(d.support)return act("support",d.support);
+  if(d.build){
+    if(E.modifiers(game,project(d.build)).penalty) return ask(()=>[t("缺少配套仍要建设？","Build without the prerequisite?"),projectInfo(project(d.build)),t("仍然建设","Build anyway")],()=>act("build",d.build));
+    return act("build",d.build);
   }
-  try {
-    await navigator.clipboard.writeText(url);
-    $("shareStatus").textContent="在线网址已复制。";
-  } catch {
-    const area=document.createElement("textarea");
-    area.value=url; document.body.appendChild(area); area.select(); document.execCommand("copy"); area.remove();
-    $("shareStatus").textContent="在线网址已复制。";
+  if(d.refresh){
+    if(supporters(project(d.refresh)).length) return ask(()=>[t("换掉已有支持的项目？","Replace a backed project?"),t("该项目的支持会一同移除，已用的行动不退还。","All backing on this card will be lost. Spent AP won’t return."),t("换牌","Replace")],()=>act("refresh",d.refresh));
+    return act("refresh",d.refresh);
+  }
+  controls[b.id]?.();
+});
+function retranslate(){
+  const y=scrollY, offset=panel.scrollTop;
+  syncLang(); render();
+  if(panel.open){show(modal);panel.scrollTop=offset}
+  window.scrollTo(0,y);
+}
+document.addEventListener("change",e=>{
+  if(!["lang","panelLang"].includes(e.target.id)) return;
+  preference=e.target.value; storage.write("language",preference);
+  retranslate(); $(e.target.id)?.focus({preventScroll:true});
+});
+window.addEventListener("languagechange",()=>{if(preference==="auto")retranslate()});
+panel.addEventListener("click",e=>{
+  if(e.target===panel){
+    const r=panel.getBoundingClientRect();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)panel.close();
   }
 });
-$("restartButton").addEventListener("click",()=>{ if (confirm("重新开始会清除本局进度，确定吗？")) startGame({teach:false}); });
-$("printConcept").addEventListener("click",()=>window.print());
-$("logToggle").addEventListener("click",()=>{ const log=$("gameLog"); log.classList.toggle("hidden"); $("logToggle").setAttribute("aria-expanded",String(!log.classList.contains("hidden"))); });
-document.querySelectorAll("[data-close]").forEach(btn=>btn.addEventListener("click",()=>$(btn.dataset.close).close()));
-document.querySelectorAll("dialog").forEach(d=>d.addEventListener("click",e=>{ if (e.target===d && d.id!=="eventDialog" && d.id!=="resultDialog") d.close(); }));
-
-renderRolePreview();
-
-if (typeof navigator !== "undefined" && "serviceWorker" in navigator && ["http:","https:"].includes(location.protocol)) {
-  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=2").catch(()=>{}));
+syncLang();render();
+if("serviceWorker" in navigator && location.protocol.startsWith("http") && !window.embeddedArt){
+  navigator.serviceWorker.register("./sw.js?v=3").catch(()=>{});
 }

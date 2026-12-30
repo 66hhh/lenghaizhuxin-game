@@ -1,0 +1,251 @@
+"use strict";
+
+// All cards come from cards.js. No DOM, clocks or translated strings in the rules.
+const Engine = (() => {
+  const bounds = { budget: 20, emissions: 20, support: 10, resilience: 10, paradox: 5 };
+  const synergyEffects = {
+    arc: { emissions: -1 },
+    "district-heat": { resilience: 1 },
+    floodscape: { support: 1 },
+    "co2-chain": { emissions: -1 }
+  };
+
+  // Seed both Fisher–Yates shuffles once. After that the two decks *are* the
+  // random state, so a saved game or undo never needs to reroll a card.
+  function makeShuffle(seed) {
+    let n = 2166136261;
+    for (let i = 0; i < seed.length; i++) n = Math.imul(n ^ seed.charCodeAt(i), 16777619);
+    function draw() {
+      // Mulberry32, returning an unsigned integer.
+      n = (n + 0x6d2b79f5) | 0;
+      let t = Math.imul(n ^ (n >>> 15), n | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return (t ^ (t >>> 14)) >>> 0;
+    }
+    return cards => {
+      const deck = cards.slice();
+      for (let i = deck.length - 1; i > 0; i--) {
+        const limit = Math.floor(4294967296 / (i + 1)) * (i + 1);
+        let pick;
+        do { pick = draw(); } while (pick >= limit);
+        const j = pick % (i + 1);
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    };
+  }
+
+  function snapshot({ budget, emissions, paradox, support, resilience }) {
+    return { budget, emissions, effective: emissions + paradox, paradox, support, resilience };
+  }
+
+  // Apply each effect in order, including caps between effects. Displayed
+  // forecasts, actual settlement and logged deltas use this same calculation.
+  function forecast(s, ...effects) {
+    const next = snapshot(s);
+    for (const effect of effects) {
+      if (!effect) continue;
+      for (const [key, value] of Object.entries(effect)) {
+        next[key] = Math.max(0, Math.min(bounds[key], next[key] + value));
+      }
+    }
+    return snapshot(next);
+  }
+
+  function record(s, type, data, next = null) {
+    const diff = {};
+    if (next) {
+      const before = snapshot(s);
+      for (const key of Object.keys(next)) {
+        if (next[key] !== before[key]) diff[key] = next[key] - before[key];
+      }
+      for (const key of Object.keys(bounds)) s[key] = next[key];
+    }
+    s.logs.unshift({ round: s.round, type, ...data, diff });
+  }
+
+  function create(playerCount = 3, seed = "") {
+    if (![3, 4].includes(playerCount)) throw new RangeError("Expected 3 or 4 players");
+    seed = String(seed);
+    const shuffle = makeShuffle(seed);
+    const deck = shuffle(projects);
+    const s = {
+      playerCount, seed,
+      players: roles.slice(0, playerCount).map(role => ({ ...role, actions: 2 })),
+      round: 1, emissions: 14, budget: 8, support: 5, resilience: 3, paradox: 0, oilAccepted: 0,
+      market: deck.splice(0, 3), deck, eventDeck: shuffle(events), built: [], logs: [], history: []
+    };
+    begin(s);
+    return s;
+  }
+
+  const has = (s, id) => s.built.some(p => p.id === id);
+
+  function begin(s) {
+    s.players.forEach(p => { p.actions = 2; });
+    s.activePlayer = 0;
+    s.roleUsed = {};
+    s.contributions = {};
+    s.marketRefreshed = false;
+    if (s.round > 1) {
+      const bonus = has(s, "climate-budget");
+      record(s, "income", { bonus }, forecast(s, { budget: bonus ? 4 : 3 }));
+    }
+    s.yearStart = snapshot(s);
+    s.currentEvent = s.eventDeck.shift();
+    s.phase = "event";
+  }
+
+  function eventPreview(s, index = 0) {
+    const { choice, conditional } = s.currentEvent;
+    if (choice) return forecast(s, choice[index]?.effect);
+    return forecast(s, has(s, conditional.project) ? conditional.success : conditional.failure);
+  }
+
+  function resolveEvent(s, index = 0) {
+    if (s.phase !== "event") return false;
+    const { id, choice, conditional } = s.currentEvent;
+    if (choice && (!Number.isInteger(index) || !choice[index])) return false;
+    const success = conditional ? has(s, conditional.project) : null;
+    record(s, "event", { id, choice: choice ? index : null, success }, eventPreview(s, index));
+    s.phase = "oil";
+    return true;
+  }
+
+  function oilPreview(s, accept) {
+    return forecast(s, accept && { budget: Math.max(1, 3 - s.oilAccepted), paradox: 1 });
+  }
+
+  function resolveOil(s, accept) {
+    if (s.phase !== "oil" || typeof accept !== "boolean") return false;
+    record(s, "oil", { accept }, oilPreview(s, accept));
+    if (accept) s.oilAccepted++;
+    s.phase = "actions";
+    return true;
+  }
+
+  function need(s, p) {
+    const base = p.actions + (s.playerCount === 4 ? 1 : 0);
+    const portBacks = p.cat === "港口" &&
+      s.contributions[p.id]?.some(i => s.players[i].id === "port");
+    return portBacks ? Math.max(1, base - 1) : base;
+  }
+
+  // Role bonuses do not stack. If the planner applies first, the budget
+  // officer's discount remains available for the next project.
+  function discount(s, p) {
+    if (!s.roleUsed.planner && ["公共空间", "交通"].includes(p.cat)) return "planner";
+    return s.playerCount === 4 && !s.roleUsed.budget ? "budget" : null;
+  }
+
+  const cost = (s, p) => Math.max(0, p.cost - (discount(s, p) ? 1 : 0));
+
+  function modifiers(s, p) {
+    const partner = p.id === "co2-chain" ? "green-logistics" : p.synergy;
+    return {
+      discount: discount(s, p),
+      engineer: !s.roleUsed.engineer && ["能源", "基础设施"].includes(p.cat),
+      penalty: !!p.prerequisite && !has(s, p.prerequisite),
+      synergy: !!partner && has(s, partner)
+    };
+  }
+
+  function preview(s, p) {
+    const m = modifiers(s, p);
+    return forecast(s, { budget: -cost(s, p) }, p.effect, m.penalty && p.penalty,
+      m.synergy && synergyEffects[p.id], m.engineer && { resilience: 1 });
+  }
+
+  function support(s, id) {
+    const p = s.market.find(card => card.id === id);
+    const player = s.activePlayer;
+    if (s.phase !== "actions" || !p || s.players[player].actions < 1) return false;
+    const backers = s.contributions[id] || [];
+    if (backers.includes(player) || backers.length >= need(s, p)) return false;
+    s.contributions[id] = [...backers, player];
+    s.players[player].actions--;
+    record(s, "support", { id, player });
+    return true;
+  }
+
+  function build(s, id) {
+    const index = s.market.findIndex(card => card.id === id);
+    if (s.phase !== "actions" || index < 0) return false;
+    const p = s.market[index];
+    if ((s.contributions[id]?.length || 0) < need(s, p) || s.budget < cost(s, p)) return false;
+    const m = modifiers(s, p);
+    record(s, "build", { id, player: s.activePlayer, ...m }, preview(s, p));
+    if (m.discount) s.roleUsed[m.discount] = true;
+    if (m.engineer) s.roleUsed.engineer = true;
+    s.built.push({ ...p, builtRound: s.round });
+    delete s.contributions[id];
+    s.market.splice(index, 1);
+    if (s.deck.length) s.market.push(s.deck.shift());
+    return true;
+  }
+
+  function quick(s, type) {
+    const player = s.activePlayer;
+    if (s.phase !== "actions" || s.players[player].actions < 1 || s.budget < 1) return false;
+    if (type !== "dialogue" && type !== "maintenance") return false;
+    s.players[player].actions--;
+    const key = type === "dialogue" ? "support" : "resilience";
+    record(s, type, { player }, forecast(s, { budget: -1, [key]: 1 }));
+    return true;
+  }
+
+  function refresh(s, id) {
+    const player = s.activePlayer;
+    const index = s.market.findIndex(p => p.id === id);
+    if (s.phase !== "actions" || s.marketRefreshed || !s.deck.length ||
+        s.players[player].actions < 1 || index < 0) return false;
+    s.players[player].actions--;
+    s.market[index] = s.deck.shift();
+    delete s.contributions[id];
+    s.marketRefreshed = true;
+    record(s, "refresh", { player, id, next: s.market[index].id });
+    return true;
+  }
+
+  function pass(s) {
+    if (s.phase !== "actions") return false;
+    if (s.activePlayer < s.playerCount - 1) s.activePlayer++;
+    else s.phase = "audit";
+    return true;
+  }
+
+  function auditPreview(s) {
+    return forecast(s, s.emissions >= 13 && { support: -1 });
+  }
+
+  function audit(s) {
+    if (s.phase !== "audit") return false;
+    record(s, "audit", { penalty: s.emissions >= 13 }, auditPreview(s));
+    s.history.push({
+      round: s.round, start: s.yearStart, end: snapshot(s),
+      projects: s.built.filter(p => p.builtRound === s.round).map(p => p.id),
+      event: s.currentEvent.id,
+      oil: s.logs.some(log => log.round === s.round && log.type === "oil" && log.accept)
+    });
+    s.contributions = {};
+    if (s.support <= 0 || s.resilience <= 0 || s.round === 5) {
+      s.phase = "result";
+    } else {
+      s.round++;
+      begin(s);
+    }
+    return true;
+  }
+
+  function level(s) {
+    const effective = s.emissions + s.paradox;
+    if (effective <= 6 && s.support >= 4 && s.resilience >= 5 && s.paradox <= 2) return "success";
+    if (effective <= 7 && s.support > 0 && s.resilience > 0) return "limited";
+    return "failed";
+  }
+
+  return {
+    create, resolveEvent, resolveOil, support, build, quick, refresh, pass, audit,
+    cost, discount, need, has, level, snapshot, preview, modifiers, eventPreview, oilPreview, auditPreview
+  };
+})();

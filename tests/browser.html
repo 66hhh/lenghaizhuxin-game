@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cold Seas · browser tests</title>
+<style>
+body{margin:12px;background:#ddd;font:15px/1.6 system-ui;color:#0d2732}
+button,select{padding:5px 9px;font:inherit}
+iframe{display:block;border:0;margin:10px auto;background:#f2f0e8}
+output{white-space:pre-wrap}
+</style>
+<p>Cold Seas / Layout tests · In-memory games only</p>
+<button id="run">Check all sizes</button>
+<select id="size" aria-label="Viewport width"><option>390</option><option>320</option><option>768</option><option>1024</option><option>1366</option></select>
+<button id="setup">Setup</button> <button id="turn">Action phase</button>
+<button id="langTest">中文 / English</button>
+<output id="report" aria-live="polite"></output>
+<iframe width="390" height="844" title="Test game"></iframe>
+<script>
+const frame=document.querySelector("iframe"),report=document.querySelector("output");
+const sizes={320:640,390:844,768:1024,1024:768,1366:768};
+const size=document.querySelector("#size");
+document.querySelector("#run").disabled=true;
+frame.onload=()=>{
+  const sample=frame.contentWindow.sample;
+  if (!sample) return;
+  const resize=w=>{ frame.width=w;frame.height=sizes[w];size.value=w };
+  size.onchange=()=>resize(size.value);
+  let lang="zh";
+  document.querySelector("#setup").onclick=()=>sample.setup(lang);
+  document.querySelector("#turn").onclick=()=>sample.turn(lang);
+  document.querySelector("#langTest").onclick=()=>sample.switch(lang=lang==="zh"?"en":"zh");
+  const run=document.querySelector("#run");
+  run.disabled=false;
+  run.onclick=async()=>{
+    run.disabled=true;
+    const results=[];
+    try {
+      for (const width of Object.keys(sizes)){
+        resize(width);
+        await new Promise(requestAnimationFrame);
+        for (const code of ["zh","en"]) {
+          const message=sample.check(code,code==="zh"?"harbor":"heat",code==="zh"?3:4);
+          results.push(width+" "+code+" "+message);
+          report.textContent="\n"+results.join("\n");
+        }
+      }
+    } catch(err) {report.textContent+="\nFAIL "+size.value+" "+err.message}
+    finally {resize(390);sample.turn(lang);run.disabled=false}
+  };
+  sample.setup(lang);
+};
+frame.srcdoc=`<!doctype html><meta charset="utf-8"><base href="../">
+<link rel="stylesheet" href="styles.css?v=3"><link rel="stylesheet" href="guide.css?v=3">
+<style>*{transition:none!important; animation:none!important}</style>
+<header id="bar"></header><main id="app"></main><dialog id="panel"></dialog><div id="notice"></div>
+<script src="assets/qr-generator.js"><\/script><script src="cards.js?v=3"><\/script>
+<script src="engine.js?v=3"><\/script><script src="guide.js?v=3"><\/script>
+<script src="game.js?v=3"><\/script><script src="tests/sample.js"><\/script>`;
+</script>
+</html>
