@@ -34,7 +34,7 @@ window.sample = {
       if(panel.open&&modal==="ask")$("confirm").click();
     };
     this.setup(lang);verify("setup");
-    for(const type of ["rules","concept","tutorial","scenario","menu","share"]){
+    for(const type of ["crew","rules","concept","tutorial","scenario","menu","share"]){
       show(type);verify("setup");click("#close");
     }
     click('[data-count="'+n+'"]');click('#scenario');click('[data-mode="'+scenario+'"]');
