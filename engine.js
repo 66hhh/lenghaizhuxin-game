@@ -149,17 +149,113 @@ const Engine = (() => {
     return true;
   }
 
+  // The five-year campaign has an authored opening, then the remaining
+  // seeded deck. Other games always keep their original deal.
+  const opening = [
+    "blue-green", "bike", "grid", "walkway", "shore-power", "district-heat",
+    "hearing", "arc", "green-logistics", "harbor-bus", "climate-budget"
+  ];
+  const chapters = ["rain", "construction", "grid-peak", "cold", "target"];
+  function leadWith(deck, ids) {
+    return [...ids.map(id => deck.find(card => card.id === id)),
+      ...deck.filter(card => !ids.includes(card.id))];
+  }
+
+  // Bonuses replace the listed terms before either multiplier is applied.
+  const proposals = [
+    [
+      { id: "a1", effect: { budget: -1, resilience: 1 } },
+      { id: "b1", effect: { budget: -1, emissions: -1, support: 1 } },
+      { id: "c1", effect: { budget: 2, emissions: 1 } }
+    ],
+    [
+      { id: "a2", effect: { budget: -1, emissions: -1 },
+        prior: "a1", project: "blue-green", boost: { emissions: -2 } },
+      { id: "b2", effect: { budget: 1, support: 1 },
+        prior: "b1", project: "walkway", boost: { budget: 2 } },
+      { id: "c2", effect: { budget: 2, support: -1, resilience: -1 } }
+    ],
+    [
+      { id: "a3", effect: { emissions: -1, support: -1 },
+        prior: "a2", project: "grid", boost: { support: 0 } },
+      { id: "b3", effect: { budget: -2, resilience: 2 } },
+      { id: "c3", effect: { budget: 2, emissions: 1 },
+        prior: "c2", project: "shore-power", boost: { emissions: 0 } }
+    ],
+    [
+      { id: "a4", effect: { budget: -2, emissions: -1, resilience: 1 },
+        prior: "b3", project: "district-heat", boost: { emissions: -2 } },
+      { id: "b4", effect: { budget: -1, support: 2 } },
+      { id: "c4", effect: { budget: 2, emissions: 1, resilience: 1 } }
+    ],
+    [
+      { id: "a5", effect: { support: -2, emissions: -2 },
+        prior: "a4", project: "bike", boost: { support: -1 } },
+      { id: "b5", effect: { budget: -2, support: 2 },
+        prior: "b4", project: "hearing", boost: { budget: -1 } },
+      { id: "c5", effect: { budget: 2, resilience: -1 } }
+    ]
+  ];
+
+  function agenda(s, round = s.round) {
+    if (!s.fjord || !Number.isInteger(round) || !proposals[round - 1]) return [];
+    const priority = s.logs.find(l => l.type === "event" && l.round === round - 1)?.order?.[0];
+    const priorId = proposals[round - 2]?.[priority]?.id;
+    return proposals[round - 1].map(({ id, effect, prior, project, boost }) => {
+      const boosted = !!prior && (prior === priorId ||
+        s.built.some(p => p.id === project && p.builtRound < round));
+      return {
+        id, effect: { ...effect, ...(boosted && boost) }, boosted,
+        ...(prior && { prior, project })
+      };
+    });
+  }
+
+  // Both commitments settle together. A funding proposal can pay for the
+  // other even when the city's opening balance would not cover it alone.
+  function allocation(s, order) {
+    const effects = {};
+    const rows = agenda(s);
+    const wellFormed = Array.isArray(order) && order.length === 2 &&
+      [order[0], order[1]].every(i => Number.isInteger(i) && i >= -1 && i < rows.length) &&
+      (order[0] === -1 || order[0] !== order[1]);
+    if (wellFormed) {
+      order.forEach((i, slot) => {
+        if (i === -1) return;
+        for (const [key, delta] of Object.entries(rows[i].effect)) {
+          effects[key] = (effects[key] || 0) + delta * (2 - slot);
+        }
+      });
+    }
+    const shortage = Math.max(0, -s.budget - (effects.budget || 0));
+    const valid = s.phase === "event" && wellFormed && !order.includes(-1) && !shortage;
+    return { next: forecast(s, effects), valid, effects, shortage };
+  }
+
+  function assign(s, order) {
+    const plan = allocation(s, order);
+    if (!plan.valid) return false;
+    record(s, "event", { id: s.currentEvent.id, order: [...order] }, plan.next);
+    s.phase = "oil";
+    return true;
+  }
+
   function create(playerCount = 3, seed = "") {
     if (![3, 4].includes(playerCount)) throw new RangeError("Expected 3 or 4 players");
     seed = String(seed);
     const shuffle = makeShuffle(seed);
-    const deck = shuffle(projects);
+    const fjord = seed === "FJORD-5";
+    const deal = shuffle(projects);
+    const deck = fjord ? leadWith(deal, opening) : deal;
+    const timeline = shuffle(events);
     const s = {
       playerCount, seed,
       players: roles.slice(0, playerCount).map(role => ({ ...role, actions: 2 })),
       round: 1, emissions: 14, budget: 8, support: 5, resilience: 3, paradox: 0, oilAccepted: 0,
-      market: deck.splice(0, 3), deck, eventDeck: shuffle(events), built: [], logs: [], history: []
+      market: deck.splice(0, 3), deck, eventDeck: fjord ? leadWith(timeline, chapters) : timeline,
+      built: [], logs: [], history: []
     };
+    if (fjord) s.fjord = true;
     if (seed.startsWith("bay-")) s.letters = scheduleLetters(seed);
     begin(s);
     return s;
@@ -175,7 +271,9 @@ const Engine = (() => {
     s.marketRefreshed = false;
     if (s.round > 1) {
       const bonus = has(s, "climate-budget");
-      record(s, "income", { bonus }, forecast(s, { budget: bonus ? 4 : 3 }));
+      record(s, "income", { bonus }, forecast(s, {
+        budget: bonus ? 4 : 3, ...(s.fjord && { emissions: 2 })
+      }));
     }
     s.yearStart = snapshot(s);
     s.currentEvent = s.eventDeck.shift();
@@ -189,7 +287,7 @@ const Engine = (() => {
   }
 
   function resolveEvent(s, index = 0) {
-    if (s.phase !== "event") return false;
+    if (s.phase !== "event" || s.fjord) return false;
     const { id, choice, conditional } = s.currentEvent;
     if (choice && (!Number.isInteger(index) || !choice[index])) return false;
     const success = conditional ? has(s, conditional.project) : null;
@@ -306,13 +404,46 @@ const Engine = (() => {
       s.emissions >= 13 && { support: -1 });
   }
 
+  const charters = [
+    { targets: { budget: 4, effective: 12, resilience: 5 }, focus: "resilience" },
+    { targets: { budget: 5, effective: 9, support: 8 }, focus: "support" },
+    { targets: { budget: 4, effective: 7, resilience: 7 }, focus: "effective" },
+    { targets: { budget: 5, support: 9, resilience: 9 }, focus: "budget" },
+    { targets: { effective: 6, support: 4, resilience: 5, paradox: 2 }, focus: null }
+  ];
+
+  function charter(round) {
+    const item = Number.isInteger(round) && charters[round - 1];
+    if (!item) return null;
+    return { targets: { ...item.targets }, focus: item.focus };
+  }
+
+  function grade(round, snap, builds = 0) {
+    const goals = charter(round);
+    if (!goals) return null;
+    const { targets, focus } = goals;
+    const keys = Object.keys(targets);
+    const met = keys.filter(key => key === "effective" || key === "paradox"
+      ? snap[key] <= targets[key] : snap[key] >= targets[key]);
+    const full = met.length === keys.length && builds > 0;
+    const points = 20 * (met.length + Number(met.includes(focus)) + Number(full));
+    return { points, full, met, builds };
+  }
+
   function audit(s) {
     if (s.phase !== "audit") return false;
     const invitation = letter(s);
-    record(s, "audit", { penalty: s.emissions >= 13, letter: invitation }, auditPreview(s, invitation));
+    const end = auditPreview(s, invitation);
+    const projects = s.built.filter(p => p.builtRound === s.round).map(p => p.id);
+    const score = s.fjord && grade(s.round, end, projects.length);
+    const order = s.fjord && s.logs.find(l => l.round === s.round && l.type === "event").order;
+    record(s, "audit", {
+      penalty: s.emissions >= 13, letter: invitation, ...(s.fjord && { points: score.points })
+    }, end);
     s.history.push({
-      round: s.round, start: s.yearStart, end: snapshot(s), letter: invitation,
-      projects: s.built.filter(p => p.builtRound === s.round).map(p => p.id),
+      round: s.round, start: s.yearStart, end, letter: invitation,
+      ...(s.fjord && { grade: score, order: [...order] }),
+      projects,
       event: s.currentEvent.id,
       oil: s.logs.some(log => log.round === s.round && log.type === "oil" && log.accept)
     });
@@ -333,8 +464,16 @@ const Engine = (() => {
     return "failed";
   }
 
+  function verdict(s) {
+    if (!s.fjord || s.phase !== "result") return null;
+    const total = s.history.reduce((sum, h) => sum + h.grade.points, 0);
+    if (level(s) !== "success" || s.built.length < 5 || total < 360) return "failed";
+    return total === 500 ? "perfect" : total >= 440 ? "gold" : "won";
+  }
+
   return {
     bounds: Object.freeze({ ...bounds, effective: bounds.emissions + bounds.paradox }),
+    agenda, allocation, assign, charter, grade, verdict,
     letter, gambleOffer, gamblePreview, gamble,
     create, resolveEvent, resolveOil, support, build, quick, refresh, pass, audit,
     cost, discount, need, has, level, snapshot, preview, modifiers, eventPreview, oilPreview, auditPreview

@@ -24,6 +24,14 @@ function guideHTML(step) {
 
   switch (step) {
     case 0: {
+      if(mode==="fjord")return slide("waterfront",
+        t("今年把哪一项加倍？","Which policy gets double weight?"),
+        t("分别选一项 ×2 和一项 ×1。收益和代价一起翻倍。看好顶部刻度，再点「通过议案」。","Choose one ×2 and one ×1. Both gains and costs scale. Check the meters, then ratify."),
+        compare([
+          [t("疏浚河口","Dredge the inlet")+" ×2",t("预算 −2，韧性 +2","−2 budget, +2 resilience")],
+          [t("开通夜渡","Night ferries")+" ×1",t("预算 −1，排放 −1，支持 +1","−1 budget, −1 emissions, +1 support")],
+          [t("明年","Next year"),t("码头改造的减排从 1 提升到 2","Dock retrofit cuts 2 emissions instead of 1")]
+        ]));
       const storm = card(events.find(e => e.id === "rain"));
       return slide("waterfront",
         t("暴雨将至，要加固岸线吗？", "A storm is coming. Reinforce the shore?"),
@@ -87,11 +95,17 @@ function rulesHTML() {
       ${guideTargets()}
     </section>
     <section>
+      <h3>${t("峡湾五年","Fjord Pact")}</h3>
+      <p>${t("三项议案，一项 ×2，一项 ×1，第三项搁置。收益和代价按倍数合计，不能透支。上年 ×2 的议案或已建工程可能加强今年的议案，效果不叠加。","Allocate ×2 and ×1 to two different policies. Gains and costs scale together. Do not overdraw. Last year’s ×2 policy or earlier projects can improve a policy once.")}</p>
+      <p>${t("第二年起，港区扩张每年新增 2 点排放。点开计分册查看五年目标。每项 20 分，重点项 40 分。年度全达标并建成新项目再得 20 分。","Starting in year two, port growth adds 2 emissions annually. See the scorebook for all targets. Each earns 20, the focus earns 40. Meet all targets and complete a new build that year for 20 extra.")}</p>
+      <p>${t("五年建成至少 5 项，累计 360 分并完成深度转型即过关。440 分获金奖，500 分为完美结局。","Build at least 5 projects, reach 360 points and achieve a deep transition to win. Gold at 440, perfect at 500.")}</p>
+    </section>
+    <section>
       <h3>${t("年初决策", "Start of the year")}</h3>
       <p>${t("初始预算 8，第二年起每年 +3。建成「年度气候预算」后，次年起每年 +4。",
         "Start with 8 budget. From year two, gain 3 a year. Annual Climate Budget raises this to 4 from the following year.")}</p>
-      <p>${t("先处理事件，由团队选择或按已建项目结算。再决定是否接受石油红利。首次 +3 预算，第二次 +2，此后每次 +1。每次接受悖论 +1，拒绝不影响下次金额。",
-        "Resolve the event as a team or apply the effect of past builds. Then decide on the oil dividend. Payouts add 3 budget, then 2, then 1 each time. Each adds 1 paradox. Skipping preserves the next payout.")}</p>
+      <p>${t("先处理当年议案或事件，再决定是否接受石油红利。首次 +3 预算，第二次 +2，此后每次 +1。每次接受悖论 +1，拒绝不影响下次金额。",
+        "Set policies or resolve the event, then decide on the oil dividend. Payouts add 3 budget, then 2, then 1 each time. Each adds 1 paradox. Skipping preserves the next payout.")}</p>
     </section>
     <section>
       <h3>${t("自由局的来信与冒险", "Open play · requests and risks")}</h3>

@@ -11,6 +11,10 @@ window.sample = {
     panel.close();
     saved=null;mode="classic";count=3;returnHome();this.switch(lang);
   },
+  pact(lang){
+    this.setup(lang);
+    mode="fjord";start();
+  },
   openPlay(lang){
     this.setup(lang);
     start("bay-demo");
@@ -42,7 +46,8 @@ window.sample = {
         const fill=track.querySelector(".fill");
         if(!pct(fill?.style.width,values[key]/E.bounds[key]*100))throw Error("Gauge value: "+key);
         const pin=track.querySelector(":scope > .goalPin");
-        if(key==="budget"?!!pin:!pct(pin?.style.left,limits[key]/E.bounds[key]*100)){
+        const target=game.fjord?E.charter(game.round).targets[key]:limits[key];
+        if(target==null?!!pin:!pct(pin?.style.left,target/E.bounds[key]*100)){
           throw Error("Gauge target: "+key);
         }
       }
@@ -155,6 +160,45 @@ window.sample = {
       accept.blur();
       click("#acceptOil");verify("actions");
     }
+    // The new scenario should be playable in either language without relying on hover.
+    this.setup(lang);click('#scenario');click('[data-mode="fjord"]');
+    click('[data-count="'+n+'"]');click('#startButton');verify('event');
+    const route=[[[1,0],true,"blue-green"],[[0,1],false,"bike"],[[0,1],false,"walkway"],
+      [[0,2],true,"grid"],[[0,1],false,"shore-power"]];
+    const choose=(slot,i)=>click('[data-slot="'+slot+'"][data-idea="'+i+'"]');
+    for (const [order,oil,id] of route){
+      if(!$("confirmPact").disabled)throw Error("Can confirm incomplete ballot");
+      choose(0,order[1]);verify("event");
+      choose(1,order[0]);verify("event");
+      choose(0,order[0]);verify("event"); // swap weights
+      if(draft.join()!==order.join())throw Error("Priority swap");
+      const forecast=E.allocation(game,order);
+      if(game.round===1){
+        this.switch(lang==="zh"?"en":"zh");verify("event");
+        click(".pactStrip");verify("event");click("#close");this.switch(lang);
+        if(draft.join()!==order.join())throw Error("Lost vote on language change");
+      }
+      if(+$("yearScore").textContent!==projectedGrade(forecast.next).points)throw Error("Score preview");
+      click("#confirmPact");verify("oil");
+      if(JSON.stringify(forecast.next)!==JSON.stringify(E.snapshot(game)))throw Error("Wrong settlement");
+      click("#brand");click("#resume");verify("oil");
+      click(oil?"#acceptOil":"#declineOil");verify("actions");
+      for(let i=0;i<n;i++){
+        if(!E.has(game,id)){
+          click('[data-support="'+id+'"]');verify("actions");
+          if(document.querySelector('[data-build="'+id+'"]:enabled')){
+            click('[data-build="'+id+'"]');verify("actions");
+          }
+        }
+        pass();
+      }
+      verify("audit");
+      if(+$("yearScore").textContent!==100)throw Error("Annual grade");
+      click("#auditButton");verify(game.history.length===5?"result":"event");
+    }
+    if(!document.querySelector('[data-verdict="perfect"]')||totalPoints()!==500)throw Error("Fjord result");
+    click(".verdict button");verify("result");click("#close");
+    click("#replay");verify("event");
     // Pre-upgrade saves use unprefixed seeds and must never gain side objectives.
     start("legacy");click("#brand");click("#resume");verify("event");
     if(E.letter(game))throw Error("Legacy campaign gained a letter");

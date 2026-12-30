@@ -59,11 +59,12 @@ function icon(key,size=18) {
 
 // Replay validated decisions. Saved text is never injected into the page.
 const E = Engine;
-let game = null, tape = [], saved = storage.read("campaign3"), count = 3, mode = "classic";
+let game = null, tape = [], saved = storage.read("campaign3"), count = 3, mode = "fjord";
 let refreshMode = false, modal = "", tutorial = 0, pending = null, selected = null, noticeTimer;
-const seeds = { harbor: "PORT-967", heat: "HEAT-2403" };
+const seeds = { fjord:"FJORD-5", harbor: "PORT-967", heat: "HEAT-2403" };
 function scenarios() {
   return {
+    fjord: [t("峡湾五年","Fjord Pact"),t("每年选两项议案，五年建成 5 项，拿下 360 分并达成深度转型。","Pick two policies a year. Build 5 projects, score 360 and reach deep transition."),"waterfront"],
     classic: [t("自由局","Open play"), t("三封来信，两次冒险。五年内完成深度转型。","Three requests and two chances. Meet all four goals in five years."),"port"],
     harbor: [t("邮轮靠岸","Port of call"),t("第 3 年前建成电网和岸电，最终完成深度转型。","Build Grid Upgrade and Shore Power before year 3. Finish with a deep transition."),"entity-event-port-power-peak"],
     heat: [t("寒潮之前","Before the frost"),t("第 4 年前接通供热和能源回收，最终完成深度转型。","Build District Heating and Waste-to-Energy Plant before year 4. Finish with a deep transition."),"entity-project-waste-to-energy"]
@@ -74,9 +75,10 @@ function restore(save){
     typeof save.seed!=="string" || !/^[\w-]{1,32}$/.test(save.seed) ||
     !Array.isArray(save.tape) || save.tape.length>200) return null;
   try {
+    if((save.mode==="fjord")!==(save.seed===seeds.fjord))return null;
     const s=E.create(save.count,save.seed);
     for(const [action,arg] of save.tape) {
-      if(!["resolveEvent","resolveOil","gamble","support","build","quick","refresh","pass","audit"].includes(action) ||
+      if(!["assign","resolveEvent","resolveOil","gamble","support","build","quick","refresh","pass","audit"].includes(action) ||
         !E[action](s,arg)) return null;
     }
     return s;
@@ -87,18 +89,19 @@ function saveGame(){
   if(!storage.write("campaign3",saved)) flash(t("浏览器未允许存档，请勿刷新。","Saving unavailable. Keep this tab open."));
 }
 function start(seed=seeds[mode] || "bay-"+Math.random().toString(36).slice(2,10)){
-  game=E.create(count,seed);
+  game=E.create(count,seed); resetDraft();
   tape=[]; refreshMode=false;
   saveGame(); render(true);
 }
 function returnHome(){
-  game=null; refreshMode=false; render(true);
+  game=null; resetDraft(); refreshMode=false; render(true);
 }
 function act(action,arg){
   if(!E[action](game,arg)) return;
   tape.push([action,arg]); refreshMode=false;
   saveGame();
-  render(["pass","audit","resolveEvent","resolveOil"].includes(action));
+  if(action==="assign"||action==="audit")resetDraft();
+  render(["pass","audit","assign","resolveEvent","resolveOil"].includes(action));
 }
 function flash(msg) {
   const box=$("notice");
@@ -159,7 +162,7 @@ function setup(){
         ${[3,4].map(n=>`<button data-count="${n}" aria-pressed="${n===count}">${n}${t(" 人","P")}</button>`).join("")}
         <button id="scenario" aria-label="${t("剧本","Scenario")} · ${config[0]}">${config[0]}${icon("down",17)}</button>
       </div>
-      <div class="setupHint">${mode==="classic"?t("合力减排，五年内达成四项目标","Work together to meet four targets in five years"):config[1]}</div>
+      <div class="setupHint">${mode==="fjord"?t("分配 ×2 和 ×1　·　五年挑战 360 分","Assign ×2 and ×1  ·  Aim for 360 in five years"):mode==="classic"?t("合力减排，五年内达成四项目标","Work together to meet four targets in five years"):config[1]}</div>
       <button class="primary" id="startButton">${ongoing?t("新游戏","New game"):t("开始游戏","Start game")} ${icon("arrow",22)}</button>
       <div class="coverLinks">${resume}<button class="learn" id="learn">${icon("tutorial",16)}${t("快速教学","Quick tour")}</button></div>
     </div>
@@ -171,7 +174,8 @@ function setup(){
 const limits = {effective:6, support:4, resilience:5, paradox:2};
 const keys = ["budget",...Object.keys(limits)];
 const lower = k => ["effective","paradox","emissions"].includes(k);
-const met = (k,v) => lower(k)?v<=limits[k]:v>=limits[k];
+const goalsNow=()=>game?.fjord&&game.phase!=="result"?E.charter(game.round).targets:limits;
+const met = (k,v,targets=limits) => lower(k)?v<=targets[k]:v>=targets[k];
 const label = (k,short=false)=>({
   budget:t("预算","Budget"),effective:short?t("有效排放","Emissions"):t("有效排放","Effective emissions"),
   support:short?t("支持","Support"):t("公众支持","Public support"),
@@ -186,7 +190,192 @@ function deltas(changes,exclude=""){
     `<span class="delta ${(lower(k)?changes[k]<0:changes[k]>0)?"good":"bad"}">${label(k,true)} <b>${fmt(changes[k])}</b></span>`);
   return items.join("") || `<span class="delta">${t("指标不变","No change")}</span>`;
 }
+// Fjord Pact. Only ratified policies enter the save/replay tape.
+let draft = [-1,-1];
+function resetDraft(){draft=[-1,-1]}
+function chooseWeight(slot,index,keyboard){
+  if(!game?.fjord||game.phase!=="event")return;
+  const other=1-slot, old=draft[slot];
+  if(draft[other]===index)draft[other]=old;
+  draft[slot]=old===index?-1:index;
+  render();
+  if(keyboard)document.querySelector(`[data-slot="${slot}"][data-idea="${index}"]`)?.focus({preventScroll:true});
+}
+function policyName(id){
+  return t(...({
+    a1:["疏浚河口","Dredge the inlet"],b1:["开通夜渡","Night ferries"],c1:["增开货运","More cargo runs"],
+    a2:["改造码头","Retrofit the docks"],b2:["滨水夜市","Night market"],c2:["压缩工期","Fast-track works"],
+    a3:["港口错峰","Stagger port hours"],b3:["加固变电站","Reinforce substations"],c3:["签供电长约","Long-term power deal"],
+    a4:["余热入户","Recover waste heat"],b4:["供暖补贴","Heating grants"],c4:["应急燃油","Backup fuel"],
+    a5:["海港限行","Restrict port traffic"],b5:["居民分红","Community dividend"],c5:["出售储备","Sell reserves"]
+  })[id]);
+}
+function chapter(r){
+  return [
+    ["融雪入海","Spring tide","融雪抬高水位。第一笔钱，花在河口还是渡口？","The meltwater is rising. Which part of the harbor comes first?",10],
+    ["码头灯火","After dusk","新码头要赶在冬天前完工。夜市摊主等着开张。","The quay must open before winter. Traders are waiting.",9],
+    ["用电尖峰","Peak demand","船舶集中到港，变电站还能扛多久？","The ships arrive together. Can the grid hold?",4],
+    ["长夜供暖","The long night","寒潮来得早，余热管道还来得及接入吗？","The cold came early. Can the heat mains reach town in time?",1],
+    ["港湾之约","A harbor in balance","最后一年，船队与居民都在等议会表决。","One last vote. Crews and residents wait on the quay.",2]
+  ][r-1];
+}
+function orderText(round,order){
+  const rows=E.agenda(game,round);
+  return order.map((i,k)=>policyName(rows[i].id)+" ×"+(2-k)).join(" · ");
+}
+function gainText(id){
+  return t(...({
+    a2:["减排 1 → 2","Emissions cut 1 → 2"],
+    b2:["收入 1 → 2","Income 1 → 2"],
+    a3:["免扣支持","No support loss"],
+    c3:["排放不增加","No extra emissions"],
+    a4:["减排 1 → 2","Emissions cut 1 → 2"],
+    a5:["少扣 1 支持","Lose 1 less support"],
+    b5:["节省 1 预算","Save 1 budget"]
+  })[id]);
+}
+function nextLink(test){
+  return E.agenda(game,game.round+1).find(test);
+}
+function buildRipple(p){
+  if(!game.fjord)return "";
+  const link=nextLink(item=>item.project===p.id);
+  return link&&!link.boosted?t(`明年「${policyName(link.id)}」${gainText(link.id)}`,`Next year · ${policyName(link.id)} · ${gainText(link.id)}`):"";
+}
+function totalPoints(){return game.history.reduce((v,h)=>v+h.grade.points,0)}
+function builtNow(){return game.built.filter(p=>p.builtRound===game.round).length}
+function projectedGrade(next,extra=0){
+  const end=E.auditPreview({...game,...(next||{})});
+  return E.grade(game.round,end,builtNow()+extra);
+}
+function pactPreview(button,next){
+  if(game.phase==="result")return next;
+  const plan=game.phase==="event"?E.allocation(game,draft):null;
+  if(plan)next=plan.next;
+  const build=button&&!button.disabled&&(button.dataset.detail||button.dataset.build);
+  const grade=game.phase==="audit"?E.grade(game.round,E.auditPreview(game),builtNow()):projectedGrade(next,Number(!!build));
+  const score=$("yearScore");
+  if(score)score.textContent=plan?.shortage?"—":grade.points;
+  return next;
+}
+function pactStrip(){
+  const {focus,targets}=E.charter(game.round);
+  const settled=game.phase==="audit", plan=game.phase==="event"&&E.allocation(game,draft);
+  const grade=projectedGrade(plan?.next);
+  return `<button type="button" data-open="goals" class="pactStrip">
+    <span class="folio">${icon("book",17)} ${t("年度目标","Year targets")}</span>
+    <span class="marks">${Object.keys(targets).map(k=>`<span class="${k===focus?"keyGoal":""}">${label(k,true)} ${targetText(k,targets)}${k===focus?" <b>×2</b>":""}</span>`).join("")}</span>
+    <span class="pactTally">${settled?t("本年","Year"):t("预计","Est.")} <strong id="yearScore">${plan?.shortage?"—":grade.points}</strong>/100</span>
+    <span class="pactBook">${t("累计","Total")} ${totalPoints()} · ${t("计分册","Scores")} ↗</span></button>`;
+}
+function policyDeltas(effect,factor=1){
+  const values={...effect,effective:effect.emissions};
+  for(const k of keys)values[k]=(values[k]||0)*factor;
+  return deltas(values);
+}
+function rippleText(row){
+  const next=nextLink(item=>item.prior===row.id);
+  const lines=[];
+  if(row.boosted){
+    const previous=game.history[game.round-2]?.order?.[0];
+    const source="abc"[previous]+(game.round-1)===row.prior?policyName(row.prior)+" ×2":nameOf(row.project);
+    lines.push(`<span class="good">✓ ${source} · ${gainText(row.id)}</span>`);
+  }
+  if(next&&!next.boosted){
+    lines.push(t(`×2 → 明年${policyName(next.id)}${gainText(next.id)}`,`×2 → Next year · ${policyName(next.id)} · ${gainText(next.id)}`));
+  }
+  return lines.join("<br>");
+}
+function pactBoard(){
+  const rows=E.agenda(game), plan=E.allocation(game,draft), r=game.round;
+  const [cn,en,story,english,pic]=chapter(r), first=draft.every(i=>i<0);
+  const income=game.logs.find(l=>l.type==="income"&&l.round===r);
+  const effect=plan.shortage?t(`还缺 ${plan.shortage} 预算，调整倍数或换一项。`,`Short by ${plan.shortage} budget. Reassign a weight.`):
+    first?t("选两项后可互换倍数","Choose two policies. Swap weights before signing."):deltas(diff(plan.next));
+  const cue=plan.shortage?t("预算不足","Over budget"):plan.valid?t("通过议案","Ratify policies"):t("还需 ","Assign ")+(draft[0]<0?"×2":"×1");
+  return `<article class="assembly">
+    <header class="dispatch">
+      <div class="news">
+        <small>${t("峡湾五年","Fjord Pact")}　/　${String(r).padStart(2,"0")}</small>
+        <h2>${t(cn,en)}</h2>
+        <p>${t(story,english)}</p>
+      </div>
+      ${vignette(pic)}
+      <div class="byline">${income?`${t("年度拨款与港区扩张","Grant and port growth")}　${deltas(income.diff)}`:t("五年建成 5 个项目，累计 360 分，达成深度转型。","Build 5 projects, score 360 and reach deep transition in 5 years.")}</div>
+    </header>
+    <section class="ballot">
+      <h3>${t("分配今年的投入","Set this year’s priorities")}</h3>
+      <p>${t("各点一次 ×2、×1。收益和代价一起翻倍，第三项搁置。","Use ×2 once and ×1 once. Both gains and costs scale. Leave one out.")}</p>
+      <div class="roll">${rows.map((row,i)=>{
+        const slot=draft.indexOf(i), ripple=rippleText(row);
+        return `<div class="motion ${slot<0?(draft.includes(-1)?"":"shelved"):"chosen"}">
+          <i aria-hidden="true">${"ABC"[i]}</i>
+          <div><b>${policyName(row.id)}</b>${slot===0?` <em>${t("已翻倍","Doubled")}</em>`:""}
+            <div class="terms">${policyDeltas(row.effect,slot===0?2:1)}</div>
+            ${ripple?`<small>${ripple}</small>`:""}
+          </div>
+          ${[0,1].map(s=>`<button data-slot="${s}" data-idea="${i}" aria-label="${policyName(row.id)} ×${2-s}" aria-pressed="${slot===s}">×${2-s}</button>`).join("")}
+        </div>`
+      }).join("")}</div>
+      <div class="ratify">
+        <div role="status" class="${plan.shortage?"bad":""}">${!first&&!plan.shortage?`<b>${t("合计","Net change")}</b> `:""}${effect}</div>
+        <button id="confirmPact" class="primary" ${dim(!plan.valid)}>${cue} ${icon("arrow",17)}</button>
+      </div>
+    </section>
+  </article>`;
+}
+function scoreBreakdown(end){
+  const {targets,focus}=E.charter(game.round), grade=E.grade(game.round,end,builtNow());
+  const tally=totalPoints()+grade.points;
+  return `<section class="account">
+    <h3>${t("本年得分","Year score")} <b>${grade.points}</b> / 100</h3>
+    <div>${Object.keys(targets).map(k=>{
+      const done=grade.met.includes(k);
+      return `<span class="${done?"good":"bad"}">${label(k,true)} ${targetText(k,targets)} ${done?"+"+(k===focus?40:20):"×"}</span>`
+    }).join("")}</div>
+    <p>${grade.full?t("全达标并有新项目 +20","All targets plus a new project +20"):!grade.builds?t("本年未建项目，无法得额外 20 分","No new project · no 20-point bonus"):t("年度目标未全达成，额外 20 分未获得","Some targets missed · no 20-point bonus")}</p>
+    <p>${t(`结算后累计 ${tally} 分 · 已建 ${game.built.length} 项`,`After audit · ${tally} pts · ${game.built.length} built`)}</p>
+  </section>`;
+}
+function scorebook(){
+  return `<div class="logbook">
+    <p>${t("每项目标 20 分，标 ×2 的目标值 40 分。当年全部达标并建成新项目，再得 20 分。","Each target earns 20 points. A ×2 target earns 40. Meet all targets and build at least one project that year for 20 more.")}</p>
+    <p>${t("从第二年起，港区每年新增 2 点排放。年审时，账面排放达到 13 会先扣 1 点支持，再计分。","Port growth adds 2 emissions from year two onward. At audit, 13+ recorded emissions cost 1 support before scoring.")}</p>
+    ${[1,2,3,4,5].map(r=>{
+      const h=game.history[r-1], {targets,focus}=E.charter(r), active=!h&&game.round===r;
+      const name=chapter(r)[zh?0:1];
+      return `<div class="bookYear ${active?"current":""}"><i>${pad(r)}</i>
+        <div><b>${name}</b>
+          <div>${Object.keys(targets).map(k=>`<span class="${h?(h.grade.met.includes(k)?"good":"bad"):""}">${label(k,true)} ${targetText(k,targets)}${k===focus?" ×2":""}${h?(h.grade.met.includes(k)?" ✓":" ×"):""}</span>`).join("")}</div>
+          ${h?`<small>${orderText(r,h.order)} · ${t("工程","Built")} ${h.grade.builds}</small>`:""}
+        </div><strong>${h?h.grade.points:active?t("今年","Now"):"—"}</strong></div>`;
+    }).join("")}
+    <h3>${totalPoints()} / 500　·　${t("已建","Built")} ${game.built.length} / 5</h3>
+    <p>${t("五年建成至少 5 项、总分达到 360 且完成深度转型即可过关。440 分获金奖，500 分达成完美结局。","Build at least 5 projects, score 360 and meet the final targets to win. Gold at 440, a perfect ending at 500.")}</p>
+    <p>${t("有效排放 = 账面排放 + 悖论。年审后支持或韧性归零，游戏提前结束。","Effective emissions = recorded emissions + paradox. Zero support or resilience at audit ends the game.")}</p>
+  </div>`;
+}
+function pactResult(){
+  const score=totalPoints(), outcome=E.verdict(game);
+  const title={
+    perfect:t("满分 · 北海灯塔","Perfect · Northern beacon"),
+    gold:t("金奖 · 绿色港湾","Gold · Green harbor"),
+    won:t("峡湾五年 · 挑战成功","Fjord Pact · Won"),
+    failed:t("峡湾五年 · 挑战未完成","Fjord Pact · Incomplete")
+  }[outcome];
+  const checklist=[
+    [score>=360,t("总分 ≥360","Score ≥360")],
+    [game.built.length>=5,t("建成 ≥5 项","Build ≥5")],
+    [E.level(game)==="success",t("深度转型","Deep transition")]
+  ];
+  return `<section class="verdict" data-verdict="${outcome}"><b>${title}</b>
+    <span>${checklist.map(([ok,item])=>`<span class="${ok?"good":"bad"}">${ok?"✓":"×"} ${item}</span>`).join("")}</span>
+    <button data-open="goals">${score} / 500 · ${t("计分册","Scores")} ↗</button></section>`;
+}
+
+
 function mission(){
+  if(game.fjord)return game.phase==="result"?pactResult():pactStrip();
   if(mode==="classic") return "";
   const [deadline,ids]=mode==="harbor"?[3,["grid","shore-power"]]:[4,["district-heat","arc"]];
   const done=id=>game.built.some(p=>p.id===id && p.builtRound<deadline);
@@ -195,12 +384,12 @@ function mission(){
     ${ids.map(id=>`<span>${done(id)?"✓":expired?"×":"○"} ${nameOf(id)}</span>`).join("")}
     ${game.phase==="result"?`<strong>${complete&&E.level(game)==="success"?t("挑战成功","Challenge won"):t("挑战未完成","Challenge incomplete")}</strong>`:""}</div>`;
 }
-function targetText(key){
-  return key==="budget"?"":(lower(key)?"≤":"≥")+limits[key];
+function targetText(key,goals=goalsNow()){
+  return goals[key]==null?"":(lower(key)?"≤":"≥")+goals[key];
 }
 function gauge(key,value,previous=null){
-  const max=E.bounds[key], ratio=n=>100*n/max+"%", hasGoal=key!=="budget";
-  const goal=hasGoal?ratio(limits[key]):null, ok=hasGoal && met(key,value);
+  const max=E.bounds[key], ratio=n=>100*n/max+"%", targets=goalsNow(), hasGoal=targets[key]!=null;
+  const goal=hasGoal?ratio(targets[key]):null, ok=hasGoal && met(key,value,targets);
   return `<span class="gauge ${hasGoal?(ok?"met":"off"):"cash"}">
     <span class="track" role="meter" aria-label="${label(key)}" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${value}">
       ${hasGoal?`<span class="zone" style="${lower(key)?"left:0;width:"+goal:"right:0;left:"+goal}"></span>`:""}
@@ -209,26 +398,26 @@ function gauge(key,value,previous=null){
       ${hasGoal?`<span class="goalPin" style="left:${goal}"></span>`:""}
       <span class="projection" hidden></span>
     </span>
-    <span class="scale"><span>0</span>${hasGoal?`<span class="goalText" style="left:${goal}"><span>${t("目标","Goal")} </span>${targetText(key)}</span>`:""}<span>${max}</span></span>
+    <span class="scale"><span>0</span>${hasGoal?`<span class="goalText" style="left:${goal}"><span>${game?.fjord?"":t("目标","Goal")+" "}</span>${targetText(key)}</span>`:""}<span>${max}</span></span>
   </span>`;
 }
 function metric(key,s){
-  const max=E.bounds[key], actual=s[key], ok=key!=="budget"&&met(key,actual);
-  const hint=key==="budget"?t("可用预算","Available budget"):t("目标 ","Goal ")+targetText(key);
-  return `<button data-open="goals" data-key="${key}" class="metric ${ok?"atGoal":""}" aria-label="${label(key)} ${actual} / ${max} · ${hint}">
+  const max=E.bounds[key], actual=s[key], targets=goalsNow(), ok=targets[key]!=null&&met(key,actual,targets);
+  const hint=targets[key]==null?(key==="budget"?t("可用预算","Available budget"):t("本年不计分","Unscored this year")):t("目标 ","Goal ")+targetText(key);
+  return `<button data-open="goals" data-key="${key}" class="metric ${ok?"atGoal":targets[key]==null?"reserve":"short"}" aria-label="${label(key)} ${actual} / ${max} · ${hint}">
     <span class="measure">${icon(key,17)}<span>${label(key,true)}</span>${ok?icon("check",14):""}<strong>${actual}</strong><output hidden></output></span>
     ${gauge(key,actual)}</button>`;
 }
 function statusBar(){
   const s=E.snapshot(game);
   const phases=["event","oil","actions","audit"], index=phases.indexOf(game.phase);
-  const names=t(["事件","资金","行动","审计"],["Event","Funding","Actions","Audit"]);
-  const reached=Object.keys(limits).filter(k=>met(k,s[k])).length;
+  const names=t([game.fjord?"议案":"事件","资金","行动","审计"],[game.fjord?"Policy":"Event","Funding","Actions","Audit"]);
+  const targets=goalsNow(), reached=Object.keys(targets).filter(k=>met(k,s[k],targets)).length;
   return `<section class="status">
     <div class="rail"><b>${year(game.round)} <i>/ 5</i></b>
     <div class="steps">${phases.map((p,i)=>`<span ${i===index?'aria-current="step"':""} class="${i<index?"past":""}"><i>${i<index?"✓":i+1}</i>${names[i]}</span>`).join("")}</div>
-    <button class="targets" data-open="goals">${icon("flag",17)} ${t("达标","Goals")} ${reached}/4</button>
-    <button data-open="city">${icon("cards",17)} ${t("已建","Built")} ${game.built.length}</button></div>
+    <button class="targets" data-open="goals">${icon("flag",17)} ${game.fjord?t("本年达标","This year"):t("达标","Goals")} ${reached}/${Object.keys(targets).length}</button>
+    <button data-open="city">${icon("cards",17)} ${t("已建","Built")} ${game.built.length}${game.fjord?"/5":""}</button></div>
     <div class="metrics">${keys.map(k=>metric(k,s)).join("")}</div>
     ${mission()}
   </section>`;
@@ -286,6 +475,7 @@ function promptLine(text){
 }
 const eventArt = {rain:10,"energy-price":7,construction:6,cruise:2,sorting:1,"grid-peak":4,"budget-cut":5,civic:14,cold:12,target:13};
 function eventBoard(){
+  if(game.fjord)return pactBoard();
   const e=game.currentEvent, text=card(e), ok=e.conditional&&E.has(game,e.conditional.project);
   const income=game.logs.find(l=>l.round===game.round&&l.type==="income");
   return `<article class="decision">
@@ -310,7 +500,7 @@ function oilBoard(){
       ${next.paradox>2?`<p class="warning">${t("悖论超标，无法达成深度转型。","Excess paradox rules out a deep transition.")}</p>`:""}
       <div class="dual"><button class="secondary" id="declineOil">${t("拒绝红利","Decline")}</button><button class="primary" id="acceptOil">${t("接受","Accept")} · ${label("budget")} ${fmt(next.budget-game.budget)}</button></div>
       <button class="link" data-open="market">${icon("book",16)} ${t("先看本年项目","Preview projects")} ${icon("arrow",15)}</button>
-      <div class="inlineLog">${card(game.currentEvent).title}　${deltas(eventLog.diff)}</div>
+      <div class="inlineLog">${game.fjord?orderText(game.round,eventLog.order):card(game.currentEvent).title}　${deltas(eventLog.diff)}</div>
     </div></article>`;
 }
 
@@ -323,6 +513,7 @@ const images={
 };
 function projectInfo(p,full=false){
   const m=E.modifiers(game,p), notes=[];
+  if(buildRipple(p))notes.push(buildRipple(p));
   if(m.penalty) notes.push(`<span class="bad">${t("缺少","Missing ")}${nameOf(p.prerequisite)}${t("，已计入惩罚"," · penalty included")}${full?" · "+deltas(p.penalty):""}</span>`);
   if(m.synergy) {
     const partner=nameOf(p.synergy||"green-logistics");
@@ -359,6 +550,7 @@ function marketCard(p){
       <button class="name" data-detail="${id}">${local.title} <sup>↗</sup></button>
       <div class="effects">${deltas(diff(E.preview(game,p)),"budget")}</div>
       ${note?`<small class="hint">${note}</small>`:""}
+      ${buildRipple(p)?`<small class="hint nextSeason">${icon("flag",13)} ${buildRipple(p)}</small>`:""}
       <div class="pair">
         <span class="backs" title="${backers.map(n=>player(n)).join(", ")}">
           ${Array.from({length:Math.max(need,backers.length)},(_,i)=>`<i class="${i<backers.length?"filled":""}">${i<backers.length?backers[i]+1:""}</i>`).join("")}
@@ -410,6 +602,7 @@ function describe(l){
   switch(l.type){
     case "income":msg=t("年度拨款","Annual funding")+(l.bonus?t(" + 气候预算"," + climate budget"):"");break;
     case "event":{
+      if(l.order){msg=orderText(l.round,l.order);break}
       const e=card(events.find(e=>e.id===l.id));
       msg=e.title+" · "+(l.choice===null?(l.success?e.resultText:e.failureText):e.choice[l.choice].label);break;
     }
@@ -422,6 +615,7 @@ function describe(l){
     case "maintenance":msg=t("应急维护","Repairs");break;
     case "audit":
       msg=l.penalty?t("高排放扣分","High emissions penalty"):t("年度审计","Annual audit");
+      if(l.points!==undefined)msg+=` · ${l.points} / 100`;
       if(l.letter)msg+=" · "+letterName(l.letter.id)+(l.letter.done?" ✓":" ×");
       break;
   }
@@ -453,10 +647,11 @@ function auditBoard(){
     <section>${promptLine(finish?t("核对变化，查看结局","Review the changes and finish"):t("核对本年变化，再进入下一年","Review the changes and start next year"))}<h2>${t("年度审计","Annual audit")}</h2>
     <small>${t("年初 → 年末","Opening → closing")}</small>
     ${comparison(game.yearStart,end)}
+    ${game.fjord?scoreBreakdown(end):""}
     ${end.emissions>=13?`<p class="warning">${t(`账面排放 ${end.emissions}，公众支持 −1`,`Recorded emissions ${end.emissions} · Support −1`)}</p>`:""}</section>
     <section class="yearbook"><h3>${t("本年建设","Built this year")} · ${built.length}</h3>
     ${builtList(built,false)}${letterNote()}
-    ${finish?"":`<small>${t("次年预算","Next year’s funding")} +${Math.min(E.has(game,"climate-budget")?4:3,20-end.budget)}</small>`}
+    ${finish?"":`<small>${t("次年预算","Next year’s funding")} +${Math.min(E.has(game,"climate-budget")?4:3,20-end.budget)}${game.fjord?t("　·　港区扩张，排放 +2"," · Port growth +2 emissions"):""}</small>`}
     <div class="dual"><button id="backToTurn" class="secondary">${t("返回行动","Back to turn")}</button>
     <button class="primary" id="auditButton">${finish?t("最终结算","Finish"):year(game.round+1)} ${icon("arrow")}</button></div></section></div>`;
 }
@@ -481,19 +676,21 @@ function result(){
     <p class="${missing.length?"warning":"good"}">${missing.length?t("尚需 ","Still needed · ")+missing.join(" · "):t("四项目标全部达成","All four targets met")}</p>
     </section><section>
     <h3>${t("转型历程","The path you took")}</h3>
-    <div class="timeline">${game.history.map(h=>`<div><b>${pad(h.round)}</b><span>${eventName(h.event)} <small>${h.projects.map(nameOf).join(" · ")||t("未建设","No builds")}${h.letter?" · "+letterName(h.letter.id)+(h.letter.done?" ✓":" ×"):""}</small></span><i>${label("effective",true)} ${h.end.effective}</i></div>`).join("")}</div>
+    <div class="timeline">${game.history.map(h=>`<div><b>${pad(h.round)}</b><span>${h.order?orderText(h.round,h.order):eventName(h.event)} <small>${h.projects.map(nameOf).join(" · ")||t("未建设","No builds")}${h.letter?" · "+letterName(h.letter.id)+(h.letter.done?" ✓":" ×"):""}</small></span><i>${h.grade?h.grade.points+" / 100":label("effective",true)+" "+h.end.effective}</i></div>`).join("")}</div>
     <div class="dual"><button class="secondary" id="home">${t("返回首页","Home")}</button><button class="primary" id="replay">${icon("refresh")}${t("同局重玩","Replay deck")}</button></div>
     </section></div></section>`;
 }
 function render(top=false){
   const phase=game?.phase||"setup";
   document.body.dataset.phase=phase;
+  document.body.dataset.pact=String(!!game?.fjord);
   $("bar").innerHTML=header();
   if(!game) $("app").innerHTML=setup();
   else {
     const screens={event:eventBoard,oil:oilBoard,actions:turnBoard,audit:auditBoard,result};
     $("app").innerHTML=`<div class="table">${phase==="result"?"":statusBar()}${screens[phase]()}</div><div class="coast" aria-hidden="true"></div>`;
   }
+  if(game?.fjord&&phase==="event")displayPreview(null);
   if(top) {window.scrollTo(0,0); $("app").setAttribute("tabindex","-1"); $("app").focus({preventScroll:true})}
 }
 function show(name){
@@ -515,11 +712,12 @@ function show(name){
       body=roles.slice(0,count).map((r,i)=>`<div class="member">${icon(r.id,24)}<div><b>P${i+1}　${card(r).name}</b><p class="small">${card(r).note}</p></div>${game?.roleUsed[r.id]?`<small>${t("已用","Used")}</small>`:""}</div>`).join("");break;
     case "scenario":
       title=t("选择剧本","Choose a scenario");
-      body=`<div class="scenarios">${Object.entries(scenarios()).map(([id,[label,copy]])=>`<button data-mode="${id}" aria-pressed="${mode===id}">${vignette({classic:7,harbor:2,heat:1}[id])}<span><b>${label} ${mode===id?"✓":""}</b><small>${copy}</small></span></button>`).join("")}</div>`;break;
+      body=`<div class="scenarios">${Object.entries(scenarios()).map(([id,[label,copy]])=>`<button data-mode="${id}" aria-pressed="${mode===id}">${vignette({fjord:10,classic:7,harbor:2,heat:1}[id])}<span><b>${label} ${mode===id?"✓":""}</b><small>${copy}</small></span></button>`).join("")}</div>`;break;
     case "journal":
       title=t("决策记录","Decision log");
       body=`<div class="journal">${game.logs.map(l=>`<div><small>${pad(l.round)}</small><div>${describe(l)}</div></div>`).join("")||t("尚无决策。","No decisions yet.")}</div>`;break;
     case "goals":
+      if(game.fjord){title=t("峡湾五年 · 计分册","Fjord Pact · scorebook");body=scorebook();break}
       title=t("深度转型目标","Deep transition targets");
       body=`<div class="metricList">${keys.map(k=>`<div><b>${label(k)}　${E.snapshot(game)[k]}/${E.bounds[k]}</b>${gauge(k,E.snapshot(game)[k])}</div>`).join("")}</div>`+`<p>${t(`有效排放 ${game.emissions+game.paradox} ＝ 账面排放 ${game.emissions} ＋ 悖论 ${game.paradox}。`,`Effective emissions ${game.emissions+game.paradox} = ${game.emissions} recorded + ${game.paradox} paradox.`)}</p>
       <p>${t("每年审计时，账面排放达到 13 将扣 1 点公众支持。审计后支持或韧性为零，游戏提前结束。","At audit, recorded emissions of 13 or more cost 1 public support. Zero support or resilience after audit ends the game.")}</p>${mission()}`;break;
@@ -604,7 +802,7 @@ const controls={
     if(old&&old.phase!=="result") confirmRestart(()=>start());else start();
   },
   resume:()=>{
-    game=restore(saved); count=game.playerCount; mode=saved.mode;tape=[...saved.tape];render(true);
+    game=restore(saved); resetDraft(); count=game.playerCount; mode=saved.mode;tape=[...saved.tape];render(true);
   },
   nextPlayerButton:pass, passBelow:pass, auditButton:()=>act("audit"),
   dialogueAction:()=>act("quick","dialogue"), maintenanceAction:()=>act("quick","maintenance"),
@@ -621,12 +819,14 @@ const controls={
 const navMap={tutorialButton:"tutorial",learn:"tutorial",rulesButton:"rules",conceptButton:"concept",shareButton:"share",journal:"journal",scenario:"scenario",menu:"menu"};
 document.addEventListener("click",e=>{
   const b=e.target.closest("button");
-  if(!b || b.disabled || (e.detail>1 && (b.id==="nextPlayerButton" || b.id==="passBelow" || b.id==="acceptOil" || b.id==="declineOil" || b.id==="gamble" || b.dataset.eventChoice!==undefined || b.hasAttribute("data-build")))) return;
+  if(!b || b.disabled || (e.detail>1 && (b.id==="confirmPact" || b.id==="nextPlayerButton" || b.id==="passBelow" || b.id==="acceptOil" || b.id==="declineOil" || b.id==="gamble" || b.dataset.eventChoice!==undefined || b.hasAttribute("data-build")))) return;
   const d=b.dataset;
   if(d.count){count=Number(d.count);render();document.querySelector(`[data-count="${count}"]`).focus({preventScroll:true});return}
   if(d.mode){mode=d.mode;panel.close();render();$("scenario").focus({preventScroll:true});return}
   if(d.open||navMap[b.id]) return openPage(d.open||navMap[b.id]);
   if(d.detail){selected=d.detail;return show("detail")}
+  if(d.slot!==undefined)return chooseWeight(Number(d.slot),Number(d.idea),e.detail===0);
+  if(b.id==="confirmPact")return act("assign",draft.slice());
   if(d.eventChoice!==undefined)return act("resolveEvent",Number(d.eventChoice));
   if(d.support)return act("support",d.support);
   if(d.build){
@@ -662,7 +862,7 @@ for (const plate of ["scenes","studies","harbor"]) {
 }
 syncLang();render();
 if("serviceWorker" in navigator && location.protocol.startsWith("http") && !window.embeddedArt){
-  navigator.serviceWorker.register("./sw.js?v=7").catch(()=>{});
+  navigator.serviceWorker.register("./sw.js?v=8").catch(()=>{});
 }
 
 // Preview only established outcomes. Chance draws remain hidden until the player commits.
@@ -681,7 +881,9 @@ function previewChoice(button){
 }
 function displayPreview(button){
   if(!game||panel.open||!document.querySelectorAll)return;
-  const next=previewChoice(button), current=E.snapshot(game);
+  let next=previewChoice(button);
+  const current=E.snapshot(game);
+  if(game.fjord)next=pactPreview(button,next);
   for(const metric of document.querySelectorAll(".status .metric")){
     const key=metric.dataset.key, output=metric.querySelector("output"), band=metric.querySelector(".projection");
     const change=next?next[key]-current[key]:0;

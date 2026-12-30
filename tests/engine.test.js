@@ -446,3 +446,204 @@ for (const { seed, goals, event, year, emissions } of campaigns) for (const n of
     assert.equal(E.level(s), "success");
   });
 }
+
+const fjord = (count = 3) => E.create(count, "FJORD-5");
+const pairs = [[0, 1], [0, 2], [1, 0], [1, 2], [2, 0], [2, 1]];
+
+test("five-year commitments are opt-in and cannot be bypassed with ordinary events", () => {
+  const s = fjord(), before = clone(s);
+  assert.equal(s.fjord, true);
+  assert.deepEqual([...s.market, ...s.deck].slice(0, 11).map(p => p.id),
+    ["blue-green", "bike", "grid", "walkway", "shore-power", "district-heat",
+      "hearing", "arc", "green-logistics", "harbor-bus", "climate-budget"]);
+  assert.equal(new Set([...s.market, ...s.deck].map(p => p.id)).size, projects.length);
+  assert.deepEqual([s.currentEvent, ...s.eventDeck].slice(0, 5).map(e => e.id),
+    ["rain", "construction", "grid-peak", "cold", "target"]);
+  assert.equal(E.resolveEvent(s), false);
+  assert.equal(E.letter(s), null);
+  assert.equal(E.verdict(s), null);
+  assert.deepEqual(s, before);
+  for (const seed of ["FJORD-50", "bay-FJORD-5", "PORT-967", "HEAT-2403", "legacy"]) {
+    const old = E.create(4, seed), initial = clone(old);
+    assert.deepEqual(E.agenda(old), []);
+    assert.equal(E.assign(old, [0, 1]), false);
+    assert.deepEqual(old, initial);
+    assert.ok(E.resolveEvent(old));
+    assert.ok(E.resolveOil(old, false));
+    finishYear(old);
+    assert.equal(old.yearStart.emissions, old.history[0].end.emissions);
+    assert.equal("grade" in old.history[0], false);
+    assert.equal("order" in old.history[0], false);
+    assert.equal("points" in old.logs.find(l => l.type === "audit"), false);
+  }
+});
+
+test("partial and malformed commitments never settle or alter the deal", () => {
+  const s = fjord(), before = clone(s);
+  for (const pair of [null, undefined, "01", {}, [], [1], [0, 1, 2], [0, 0], [0, 3],
+    [1, -2], [-1, -1], [-1, 1], [1, -1], [0, "1"], [1.5, 0], [false, 1], [, 1]]) {
+    assert.equal(E.allocation(s, pair).valid, false);
+    assert.equal(E.assign(s, pair), false);
+  }
+  assert.deepEqual(E.allocation(s, [1, -1]).effects, { budget: -2, emissions: -2, support: 2 });
+  assert.deepEqual(E.allocation(s, [-1, 0]).effects, { budget: -1, resilience: 1 });
+  E.agenda(s)[0].effect.budget = 500;
+  assert.equal(E.agenda(s)[0].effect.budget, -1);
+  assert.deepEqual(s, before);
+  const order = [1, 0];
+  assert.ok(E.assign(s, order));
+  order[0] = 2;
+  assert.deepEqual(s.logs[0].order, [1, 0]);
+  assert.equal(s.phase, "oil");
+  assert.equal(E.gambleOffer(s), null);
+  const after = clone(s);
+  assert.equal(E.assign(s, [0, 2]), false);
+  assert.deepEqual(s, after);
+});
+
+test("all agendas net costs before clamping, offer a zero-budget route and match previews", () => {
+  const s = fjord();
+  Object.assign(s, { budget: 0, emissions: 0, support: 10 });
+  assert.equal(E.allocation(s, [0, 1]).shortage, 3);
+  const before = clone(s);
+  assert.equal(E.assign(s, [0, 1]), false);
+  assert.deepEqual(s, before);
+  const funded = E.allocation(s, [1, 2]);
+  assert.equal(funded.valid, true);
+  assert.deepEqual(funded.effects, { budget: 0, emissions: -1, support: 2 });
+  assert.equal(funded.next.emissions, 0);
+  assert.equal(funded.next.support, 10);
+  for (let round = 1; round <= 5; round++) {
+    for (const budget of [0, 1, 5, 20]) {
+      const state = { ...fjord(), round, budget, resilience: 9, support: 1 };
+      let affordable = 0;
+      for (const pair of pairs) {
+        const next = clone(state);
+        const preview = E.allocation(next, pair);
+        assert.deepEqual(next, state);
+        assert.equal(preview.valid, preview.shortage === 0);
+        assert.equal(E.assign(next, pair), preview.valid);
+        if (!preview.valid) {
+          assert.deepEqual(next, state);
+          continue;
+        }
+        affordable++;
+        assert.deepEqual(E.snapshot(next), preview.next);
+      }
+      assert.ok(affordable > 0);
+    }
+  }
+});
+
+test("each boost needs the prior priority or earlier construction, without double dipping", () => {
+  const cases = [
+    [2, 0, 0, "blue-green", "emissions", -1, -2],
+    [2, 1, 1, "walkway", "budget", 1, 2],
+    [3, 0, 0, "grid", "support", -1, 0],
+    [3, 2, 2, "shore-power", "emissions", 1, 0],
+    [4, 0, 1, "district-heat", "emissions", -1, -2],
+    [5, 0, 0, "bike", "support", -2, -1],
+    [5, 1, 1, "hearing", "budget", -2, -1]
+  ];
+  for (const [round, index, prior, project, key, base, enhanced] of cases) {
+    for (const priority of [true, false]) for (const built of [true, false]) {
+      const s = fjord(), other = (prior + 1) % 3;
+      s.round = round;
+      s.logs.push({ type: "event", round: round - 1, order: priority ? [prior, other] : [other, prior] });
+      s.built.push({ ...card(project), builtRound: built ? round - 1 : round });
+      const item = E.agenda(s)[index];
+      assert.equal(item.prior, E.agenda(s, round - 1)[prior].id);
+      assert.equal(item.project, project);
+      assert.equal(item.boosted, priority || built);
+      assert.equal(item.effect[key], priority || built ? enhanced : base);
+      assert.equal(E.allocation(s, [index, -1]).effects[key], 2 * item.effect[key]);
+    }
+  }
+});
+
+test("focus and build bonuses apply once, including year five boundaries", () => {
+  assert.equal(E.charter(0), null);
+  assert.equal(E.grade(6, {}), null);
+  assert.deepEqual(E.grade(1, { budget: 3, effective: 13, resilience: 5 }, 2),
+    { points: 40, full: false, met: ["resilience"], builds: 2 });
+  for (let year = 1; year <= 5; year++) {
+    const { targets, focus } = E.charter(year);
+    assert.equal(E.grade(year, targets).points, 80);
+    assert.equal(E.grade(year, targets).full, false);
+    assert.equal(E.grade(year, targets, 1).points, 100);
+    assert.equal(E.grade(year, targets, 2).points, 100);
+    for (const [key, limit] of Object.entries(targets)) {
+      const outside = limit + (["effective", "paradox"].includes(key) ? 1 : -1);
+      const grade = E.grade(year, { ...targets, [key]: outside }, 1);
+      assert.equal(grade.full, false);
+      assert.equal(grade.points, key === focus ? 40 : 60);
+    }
+  }
+});
+
+test("scores count audit losses and this year's builds, excluding next year's growth", () => {
+  const s = fjord();
+  assert.ok(E.assign(s, [0, 1]));
+  assert.ok(E.resolveOil(s, false));
+  finishYear(s);
+  assert.equal(s.history[0].grade.builds, 0);
+  assert.equal(s.history[0].grade.points, 60);
+  assert.equal(s.logs[0].diff.emissions, 2);
+  assert.equal(s.yearStart.emissions, s.history[0].end.emissions + 2);
+  assert.ok(E.assign(s, [1, 2]));
+  assert.ok(E.resolveOil(s, false));
+  s.support = 8;
+  s.emissions = 13;
+  finishYear(s);
+  assert.equal(s.history[1].end.support, 7);
+  assert.deepEqual(s.history[1].grade.met, ["budget"]);
+  assert.equal(s.logs.find(l => l.type === "audit").points, 20);
+});
+
+test("verdict requires deep transition, five projects and the score threshold", () => {
+  const s = Object.assign(fjord(), {
+    phase: "result", round: 5, emissions: 4, paradox: 2, support: 4, resilience: 5,
+    built: projects.slice(0, 5)
+  });
+  for (const [total, expected] of [[340, "failed"], [360, "won"], [420, "won"], [440, "gold"],
+    [480, "gold"], [500, "perfect"]]) {
+    s.history = [0, 1, 2, 3, 4].map(i => ({ grade: { points: Math.max(0, Math.min(total - 100 * i, 100)) } }));
+    assert.equal(E.verdict(s), expected);
+  }
+  assert.equal(E.verdict({ ...s, built: s.built.slice(1) }), "failed");
+  assert.equal(E.verdict({ ...s, support: 3 }), "failed");
+  assert.equal(E.verdict({ ...s, paradox: 3 }), "failed");
+});
+
+for (const count of [3, 4]) test(`FJORD-5: ${count} players earn 500 points with a reload after each action`, () => {
+  const s = fjord(count), tape = [];
+  const act = (method, arg) => {
+    assert.ok(E[method](s, arg));
+    tape.push([method, arg]);
+    const copy = fjord(count);
+    for (const [key, value] of clone(tape)) assert.ok(E[key](copy, value));
+    assert.deepEqual(copy, s);
+  };
+  const route = [[[1, 0], true, "blue-green"], [[0, 1], false, "bike"],
+    [[0, 1], false, "walkway"], [[0, 2], true, "grid"], [[0, 1], false, "shore-power"]];
+  for (const [order, oil, project] of route) {
+    act("assign", order);
+    act("resolveOil", oil);
+    while (s.phase === "actions") {
+      if (!E.has(s, project)) {
+        act("support", project);
+        if (s.contributions[project].length >= E.need(s, card(project))) act("build", project);
+      }
+      act("pass");
+    }
+    const expected = E.grade(s.round, E.auditPreview(s), 1);
+    act("audit");
+    const h = s.history.at(-1);
+    assert.deepEqual(h.grade, expected);
+    assert.equal(h.grade.points, 100);
+    assert.deepEqual(h.order, order);
+    assert.deepEqual(h.projects, [project]);
+  }
+  assert.equal(s.phase, "result");
+  assert.equal(E.verdict(s), "perfect");
+});

@@ -40,6 +40,10 @@ def exercise(browser, url, players, locale, width):
     find("#learn").click()
     find("#close").click()
     find(f'[data-count="{players}"]').click()
+    # Exercise the original shuffled campaign explicitly. The browser suite
+    # also completes the five-year fixed campaign in both languages.
+    find("#scenario").click()
+    find('[data-mode="classic"]').click()
     find("#startButton").click()
     check("event")
     choices = find("[data-event-choice]")

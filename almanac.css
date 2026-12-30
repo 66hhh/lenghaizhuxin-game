@@ -1,0 +1,160 @@
+/* The annual ledger and council ballot */
+body[data-pact=true] .metric.reserve .measure strong{color:#375775}
+body[data-pact=true] .metric.short .measure strong{color:var(--red)}
+body[data-pact=true] .measure:has(output:not([hidden])) svg:nth-of-type(2){display:none}
+body[data-pact=true] .goalText{transform:translateX(-50%)}
+body[data-pact=true] .metric[data-key=effective] .goalText{transform:translateX(-50%)}
+body[data-pact=true] .metric:is([data-key=support],[data-key=resilience]) .goalText[style^="left:90"],
+body[data-pact=true] .compare .goalText[style^="left:90"]{transform:translateX(-105%)}
+.pactStrip,.marks,.pactTally,.verdict,.verdict>span,.account>div{display:flex;align-items:baseline}
+.pactStrip{width:100%;gap:clamp(15px,2vw,36px);padding:10px 0 12px;margin:7px 0;color:#37566c;position:relative;border-top:1px solid #466b795c;font-size:14px;align-items:center}
+.pactStrip:after,.verdict:after{content:"";position:absolute;bottom:0;left:-.2%;width:100.4%;height:2px;background:#38657a65;clip-path:polygon(0 40%,33% 8%,83% 22%,100% 0,99% 65%,48% 86%,1% 98%)}
+.pactStrip .folio,.pactTally strong,.dispatch h2,.motion b,.verdict>b{font-family:var(--serif);color:var(--ink)}
+.folio{font-size:17px;font-weight:700;white-space:nowrap}
+.folio svg{margin-right:4px;vertical-align:-3px}
+.marks{gap:clamp(12px,2.35vw,43px);flex-wrap:wrap;font-weight:500}
+.marks>span,.verdict span span{white-space:nowrap}
+.keyGoal,.keyGoal b,.motion em{color:#923c28}
+.keyGoal{font-weight:700;position:relative}
+.keyGoal:after,.news small:after{content:"";position:absolute;inset:auto -2% -4px;height:4px;background:#b9563ba6;clip-path:var(--swash)}
+.keyGoal b{font:italic 700 17px Georgia,serif}
+.pactTally{margin-left:auto;color:#254e65;gap:3px;white-space:nowrap}
+.pactTally strong{font-size:24px;color:var(--green);line-height:1;margin-left:3px}
+.pactBook{color:#234d68;white-space:nowrap;font-size:13px}
+.pactStrip:hover .pactBook,.verdict button:hover{text-decoration:underline;text-underline-offset:4px}
+.assembly{display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.1fr);gap:clamp(26px,5.4vw,93px);align-items:center;padding:clamp(13px,3.4vh,44px) .5% 12px}
+.dispatch{position:relative}
+.news{padding-left:4%}
+.news small{font-weight:600;letter-spacing:.22em;position:relative;color:#814133}
+.news h2{margin:12px 0 8px;font-size:clamp(34px,3.4vw,57px);letter-spacing:.09em}
+.news h2:lang(en){letter-spacing:-.03em}
+.news p,.ballot p,.byline{font-size:15px;color:#405c6d}
+.dispatch .vignette{margin:3% auto 1%;max-width:min(100%,56vh)}
+.byline{font-size:14px;padding:5px 4%;text-wrap:pretty}
+.ballot h3{font-size:clamp(23px,2vw,33px);margin-bottom:6px}
+.roll{margin:14px 0 10px;border-block:1px solid #64859582}
+.motion{display:grid;align-items:center;grid-template-columns:28px minmax(0,1fr) repeat(2,52px);gap:9px;padding:13px 0;position:relative;isolation:isolate;min-height:87px}
+.motion+.motion{border-top:1px dashed #7a929ea6}
+.motion i,.bookYear i{font:italic 21px/1 var(--serif);color:var(--muted)}
+.motion b{font-size:21px;font-weight:650}
+.motion em{font-size:12px;font-style:normal;margin-left:4px;font-weight:600}
+.motion small,.nextSeason{font-size:13px;line-height:1.55;color:#6d4a30}
+.motion small{display:block}
+.motion .terms{font-size:14px;margin:3px 0;line-height:1.55}
+.terms .delta+.delta,.ratify .delta+.delta{margin-left:.72em}
+.motion .delta b{color:inherit;font:650 1em/1 Arial,sans-serif}
+.motion button{position:relative;width:100%;min-height:52px;font:italic 600 21px/1 Georgia,serif;isolation:isolate;text-align:center;color:#375f71}
+.motion button:before{content:"";position:absolute;inset:2px;z-index:-1;background:var(--pencil-ring) center/contain no-repeat;filter:grayscale(1);opacity:.42}
+.motion button:last-of-type:before{transform:rotate(56deg) scale(-1,1)}
+.motion button[aria-pressed=true]{color:#fff}
+.motion button[aria-pressed=true]:before{opacity:.96;filter:none;background:#244f61;clip-path:polygon(45% 0,67% 3%,84% 13%,94% 26%,99% 47%,96% 69%,84% 86%,63% 98%,45% 99%,24% 93%,11% 81%,3% 67%,1% 43%,6% 29%,16% 17%,25% 8%)}
+.motion button[data-slot="0"][aria-pressed=true]:before{background:#a24930}
+.motion.chosen:before{content:"";position:absolute;inset:2% -2%;z-index:-1;background:linear-gradient(90deg,#c4dfd780,#c4dfd714);mask:var(--brush) center/100% 100% no-repeat}
+.motion.chosen:has([data-slot="0"][aria-pressed=true]):before{background:linear-gradient(90deg,#eedbbea1,#eedbbe14)}
+.motion.shelved>div,.motion.shelved i{opacity:.64}
+@media(hover:hover){.motion button[aria-pressed=false]:hover:before{filter:none;opacity:1}.motion button[aria-pressed=false]:hover{color:var(--red)}}
+.ratify{display:flex;align-items:center;justify-content:space-between;gap:13px;min-height:61px}
+.ratify>div{color:#365065;font-size:14px;line-height:1.65}
+.ratify>div.bad{color:var(--red)}
+.ratify .primary{flex:none;font-size:16px;gap:10px}
+.ratify .primary:disabled{opacity:.75}
+.ratify .primary:disabled:before{background:#536c7a}
+.account,.verdict{font-size:14px;line-height:1.5}
+.review section.account{gap:6px;border-top:1px solid var(--line);padding-top:12px}
+.account h3{font-size:19px}
+.account h3 b{font-size:23px;color:var(--green)}
+.account>div,.verdict,.verdict>span{flex-wrap:wrap;gap:4px 15px}
+.account p{font-size:13px;color:var(--muted)}
+.verdict{position:relative;margin:8px auto 15px;max-width:1100px;padding:12px 0 15px;justify-content:space-between;align-items:center}
+.verdict>b{font-size:22px;color:var(--green)}
+.verdict[data-verdict=failed]>b{color:var(--red)}
+.verdict button{font-size:16px;padding:7px 0;color:#234d68}
+.logbook{font-size:14px}
+.logbook>p{margin:4px 0 12px}
+.bookYear{display:grid;align-items:center;gap:12px;grid-template-columns:28px 1fr auto;border-top:1px dashed var(--line);padding:10px 0}
+.bookYear b{font:600 18px var(--serif)}
+.bookYear div span{display:inline-block;white-space:nowrap;margin-right:12px}
+.bookYear small{color:var(--muted)}
+.bookYear.current i,.bookYear.current b,.bookYear.current strong{color:var(--red)}
+.bookYear strong{font-family:var(--serif);font-size:18px}
+.logbook h3{margin:15px 0 8px}
+@media(min-width:761px) and (max-height:800px){
+  .pactStrip{padding:7px 0 10px;margin:4px 0}
+  .assembly{padding-top:14px}
+  .motion{padding:8px 0;min-height:68px}
+  .dispatch .vignette{max-width:min(100%,49vh)}
+  .ballot p,.news p{font-size:14px}
+  .roll{margin:8px auto 4px}
+  .motion b{font-size:19px}
+  .motion small{font-size:12px}
+  .motion .terms{margin:2px 0}
+}
+@media(max-width:1050px){
+  .assembly{grid-template-columns:minmax(0,.73fr) minmax(0,1fr);gap:3vw}
+  .pactStrip,.marks{gap:13px;font-size:13px}
+  .folio{font-size:15px}
+  .folio svg{display:none}
+  .motion{grid-template-columns:18px minmax(0,1fr) repeat(2,44px);gap:6px}
+  .motion button{min-height:44px;font-size:18px}
+  .motion b{font-size:18px}
+  .motion .terms,.motion small,.ratify>div{font-size:13px}
+  .ratify .primary{font-size:14px;padding:11px 17px}
+  .byline,.news p,.ballot p{font-size:14px}
+  .motion .delta+.delta{margin-left:.5em}
+}
+@media(max-width:900px){
+  .marks{font-size:12px;gap:10px}
+  .pactStrip .folio{display:none}
+  .pactTally{font-size:12px}
+  .metric:has(output:not([hidden])) svg{display:none}
+  .motion .terms{font-size:12px}
+  .motion small{font-size:12px}
+  .motion em{font-size:11px}
+  .motion i{font-size:16px}
+  .news h2{font-size:30px}
+}
+@media(max-width:760px){
+  .pactStrip{display:grid;grid-template-columns:1fr auto 1fr;gap:5px 0;font-size:12px;margin:8px auto 1px;padding:7px 0 10px}
+  .pactStrip .folio{display:block;font-size:13px}
+  .pactBook{font-size:12px;justify-self:end}
+  .pactTally strong{font-size:18px}
+  .marks{grid-area:2/1/3/-1;justify-content:space-between;gap:4px 9px}
+  .keyGoal b{font-size:14px}
+  .assembly{display:block;padding:10px 0}
+  .dispatch{display:grid;grid-template-columns:1fr 36%;align-items:center}
+  .news{padding:0}
+  .news small{font-size:11px}
+  .news h2{font-size:25px;letter-spacing:.03em;margin:7px 0 3px}
+  .dispatch .vignette{width:100%;aspect-ratio:2/1}
+  .byline{grid-column:1/-1;padding:3px 0 9px}
+  .byline,.news p,.motion .terms,.motion small,.ratify>div,.ballot p{font-size:12px;line-height:1.5}
+  .ballot h3{font-size:19px;margin:5px 0 3px}
+  .motion{padding:8px 0;min-height:63px}
+  .motion b{font-size:16px}
+  .motion .terms{margin:1px 0}
+  .roll{margin:7px 0}
+  .ratify{gap:8px;min-height:48px}
+  .ratify button.primary{font-size:13px;gap:5px;padding:10px 14px;min-height:44px}
+  .bookYear{gap:7px;grid-template-columns:23px 1fr auto}
+  .bookYear i,.bookYear b,.bookYear strong{font-size:16px}
+  .bookYear div span{font-size:12px;margin-right:8px}
+  .account>div,.verdict>span{font-size:12px}
+  .logbook{font-size:13px}
+  .verdict{gap:8px}
+}
+@media(max-width:455px){
+  .motion{grid-template-columns:minmax(0,1fr) repeat(2,44px);gap:5px}
+  .motion i{display:none}
+  .ratify .delta+.delta{margin-left:.45em}
+  .measure:has(output:not([hidden])){gap:2px;font-size:11px}
+  .measure:has(output:not([hidden])) strong{font-size:15px}
+}
+@media(max-width:365px){
+  .pactStrip .folio,.pactBook,.pactTally,.marks{font-size:11px}
+  .pactTally strong{font-size:16px}
+  .motion .terms{font-size:11px}
+  .motion em{display:none}
+  .ratify .primary .icon{display:none}
+  .measure:has(output:not([hidden])){flex-wrap:wrap}
+  .measure:has(output:not([hidden])) output{margin-left:auto}
+}

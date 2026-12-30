@@ -34,9 +34,25 @@
 - 换牌和建设会揭示新牌，无法撤回。交接前可撤回当次支持、公众沟通或应急维护。年末可以返回最后一名玩家的回合，审计后支持清零。
 - 浏览器本地保留一局进度和语言偏好。刷新后从首页继续，结束后可用相同牌序重玩。关闭本地存储或使用隐私模式可能无法保留记录。
 
+## 峡湾五年
+
+默认剧本。每年把 ×2 和 ×1 分给不同议案，第三项搁置。收益与代价一起计算，预算不够时不能通过。比如，第一年重点投入夜渡，第二年夜市的基础收入从 1 变成 2；再给夜市 ×2，收入变成 4。也可通过提前修好步行岸线触发同一效果，两种来源不叠加。
+
+| 年度 | 年审目标 | 双倍计分 |
+| --- | --- | --- |
+| 融雪入海 | 预算 ≥4、有效排放 ≤12、韧性 ≥5 | 韧性 |
+| 码头灯火 | 预算 ≥5、有效排放 ≤9、支持 ≥8 | 支持 |
+| 用电尖峰 | 预算 ≥4、有效排放 ≤7、韧性 ≥7 | 有效排放 |
+| 长夜供暖 | 预算 ≥5、支持 ≥9、韧性 ≥9 | 预算 |
+| 港湾之约 | 有效排放 ≤6、支持 ≥4、韧性 ≥5、悖论 ≤2 | 四项同分 |
+
+每个普通目标 20 分，双倍目标 40 分。年内新建至少一个项目且当年目标全达成，额外获得 20 分。第二年起港区每年扩张，账面排放增加 2。计分取审计后数值，未满分可继续争取后续目标。
+
+五年内建成至少 5 项、累计 360 分并达成深度转型即挑战成功。440 分为金奖，500 分为完美结局。点击顶部年度目标可查阅五年计分册。
+
 ## 仪表与自由局
 
-- 五条刻度线显示当前值和上限。浅绿色区间表示达标范围，深色竖线标出目标。预算不设通关门槛。有效排放上限为 25，包含账面排放最多 20 和悖论最多 5。
+- 五条刻度线显示当前值和上限。浅绿色区间表示达标范围，深色竖线标出目标。自由局预算不设通关门槛。有效排放上限为 25，包含账面排放最多 20 和悖论最多 5。
 - 在事件选项、红利、项目和快捷行动上悬停或用键盘聚焦，即可预览变化。手机上点项目图或标题可查看变化。
 - 新自由局有三封随机来信。按期达成有奖励，未达成在审计时扣 1 预算。另两年的资金阶段可以选择一次成败各半的冒险，直接决定是否接受红利即可跳过。
 - 同局重玩保留随机结果，重新开局才会重抽。此前的存档和两个固定剧本保持原规则。
@@ -104,4 +120,4 @@ assets/                  图片、图标、二维码工具与单文件离线版
 
 **Cold Seas, New Cities: Nordic Transition** is a cooperative climate-governance browser game for 3–4 players. Across five years, players balance emissions, public support, infrastructure resilience and limited budgets while deciding whether oil dividends should finance a greener future.
 
-The game is inspired by sustainable urban practices in Copenhagen and Oslo and is designed for education, workshops and public discussion. The game follows your browser language (Chinese or English). Use the language menu to override it at any time. Play a shuffled campaign or try the fixed decks Port of Call and Before the Frost. Share one device, passing it after each turn.
+The game is inspired by sustainable urban practices in Copenhagen and Oslo and is designed for education, workshops and public discussion. The game follows your browser language (Chinese or English). Use the language menu to override it at any time. In the default Fjord Pact, assign ×2 and ×1 to two policies each year. Their benefits and costs scale together, and past decisions change future offers. Build 5 projects, score at least 360 and meet all four final targets. Open play, Port of Call and Before the Frost remain available. Share one device, passing it after each turn.

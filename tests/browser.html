@@ -14,6 +14,7 @@ output{display:block;white-space:pre-wrap}
 <button id="run">Check all sizes</button>
 <select id="size" aria-label="Viewport width"><option>390</option><option>320</option><option>768</option><option>1024</option><option>1366</option></select>
 <button id="setup">Setup</button>
+<button id="pact">Fjord Pact</button>
 <button id="event">Open play event</button>
 <button id="risk">Chance</button>
 <button id="turn">Action phase</button>
@@ -36,6 +37,7 @@ frame.onload=()=>{
   document.querySelector("#risk").onclick=()=>sample.risk(lang);
   document.querySelector("#turn").onclick=()=>sample.turn(lang);
   document.querySelector("#langTest").onclick=()=>sample.switch(lang=lang==="zh"?"en":"zh");
+  document.querySelector("#pact").onclick=()=>sample.pact(lang);
   const run=document.querySelector("#run");
   run.disabled=false;
   run.onclick=async()=>{
@@ -58,11 +60,12 @@ frame.onload=()=>{
   sample.setup(lang);
 };
 frame.srcdoc=`<!doctype html><meta charset="utf-8"><base href="../">
-<link rel="stylesheet" href="styles.css?v=7"><link rel="stylesheet" href="guide.css?v=7">
+<link rel="stylesheet" href="styles.css?v=8"><link rel="stylesheet" href="guide.css?v=8">
+<link rel="stylesheet" href="almanac.css?v=8">
 <style>*{transition:none!important; animation:none!important}</style>
 <header id="bar"></header><main id="app"></main><dialog id="panel"></dialog><div id="notice"></div>
-<script src="assets/qr-generator.js"><\/script><script src="cards.js?v=7"><\/script>
-<script src="engine.js?v=7"><\/script><script src="guide.js?v=7"><\/script>
-<script src="game.js?v=7"><\/script><script src="tests/sample.js?v=7"><\/script>`;
+<script src="assets/qr-generator.js"><\/script><script src="cards.js?v=8"><\/script>
+<script src="engine.js?v=8"><\/script><script src="guide.js?v=8"><\/script>
+<script src="game.js?v=8"><\/script><script src="tests/sample.js?v=8"><\/script>`;
 </script>
 </html>
